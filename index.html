@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="color-scheme" content="dark" />
+
+  <!-- Integración nativa iPhone (Safari PWA) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GymRank" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <title>GymRank</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+
+  <!-- Pantalla de carga inicial -->
+  <div id="splash-loader" class="splash-screen">
+    <div class="splash-logo">⚡</div>
+    <h1 class="splash-title">GymRank</h1>
+    <p id="splash-status" class="splash-subtitle">Cargando base de datos local...</p>
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Pantalla de acceso por Usuario + PIN -->
+  <section id="auth-screen" class="auth-screen hidden" aria-label="Acceso de usuario">
+    <div class="auth-inner">
+      <div class="auth-header">
+        <div class="auth-badge">⚡ GYMRANK</div>
+        <h2>¿Quién entrena hoy?</h2>
+        <p id="auth-subtitle" class="muted">Elige tu perfil e ingresa tu PIN</p>
+      </div>
+
+      <!-- Paso 1: Selección de usuario -->
+      <div id="auth-user-list" class="auth-user-grid"></div>
+
+      <!-- Paso 2: Teclado PIN -->
+      <div id="auth-pin-panel" class="auth-pin-panel hidden">
+        <div class="selected-user-pill">
+          <span id="pin-user-avatar" class="avatar-sm">🏋️</span>
+          <span id="pin-user-name" class="font-bold">Usuario</span>
+          <button type="button" id="btn-change-user" class="btn-link">Cambiar</button>
+        </div>
+
+        <div id="pin-dots" class="pin-dots" aria-label="PIN de 4 dígitos">
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+        </div>
+
+        <p id="auth-error" class="auth-error hidden"></p>
+
+        <div class="pin-keypad" id="pin-keypad">
+          <button type="button" class="pin-key" data-key="1">1</button>
+          <button type="button" class="pin-key" data-key="2">2</button>
+          <button type="button" class="pin-key" data-key="3">3</button>
+          <button type="button" class="pin-key" data-key="4">4</button>
+          <button type="button" class="pin-key" data-key="5">5</button>
+          <button type="button" class="pin-key" data-key="6">6</button>
+          <button type="button" class="pin-key" data-key="7">7</button>
+          <button type="button" class="pin-key" data-key="8">8</button>
+          <button type="button" class="pin-key" data-key="9">9</button>
+          <button type="button" class="pin-key pin-key-ghost" data-key="clear">C</button>
+          <button type="button" class="pin-key" data-key="0">0</button>
+          <button type="button" class="pin-key pin-key-ghost" data-key="back">⌫</button>
+        </div>
+      </div>
+
+      <div class="auth-footer">
+        <button type="button" id="btn-auth-refresh" class="btn-ghost btn-sm">
+          ↻ Actualizar lista del grupo
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contenedor principal de la App -->
+  <div id="app-shell" class="app-shell hidden">
+
+    <!-- Encabezado fijo -->
+    <header class="app-header">
+      <div class="header-left">
+        <span id="header-avatar" class="avatar-sm">🏋️</span>
+        <div class="header-titles">
+          <h1 id="header-title">Inicio</h1>
+          <span id="header-subtitle" class="header-sub">Hierro I</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Indicador rápido si hay un entrenamiento en curso en otra pestaña -->
+        <button type="button" id="active-workout-pill" class="pill-live hidden">
+          <span class="live-dot"></span>
+          <span id="active-workout-clock">00:00</span>
+        </button>
+
+        <!-- Estado de sincronización / Cola offline -->
+        <button type="button" id="sync-badge" class="sync-badge" title="Sincronizar ahora">
+          <span class="sync-dot"></span>
+          <span id="sync-badge-text">Sync</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Área con scroll interno único -->
+    <main id="main-content" class="app-main">
+      <section id="view-home" class="view-section active"></section>
+      <section id="view-workout" class="view-section"></section>
+      <section id="view-ranking" class="view-section"></section>
+      <section id="view-history" class="view-section"></section>
+      <section id="view-profile" class="view-section"></section>
+    </main>
+
+    <!-- Barra flotante del temporizador de descanso -->
+    <div id="rest-timer-bar" class="rest-timer-bar hidden" role="status" aria-live="polite">
+      <div class="rest-timer-info">
+        <span class="rest-label">Descanso</span>
+        <strong id="rest-timer-display" class="rest-clock">01:30</strong>
+      </div>
+      <div class="rest-timer-actions">
+        <button type="button" class="btn-chip" data-rest-delta="-15">-15s</button>
+        <button type="button" class="btn-chip" data-rest-delta="15">+15s</button>
+        <button type="button" id="btn-rest-skip" class="btn-chip btn-chip-danger">Saltar</button>
+      </div>
+      <div class="rest-progress-track">
+        <div id="rest-progress-fill" class="rest-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Navegación inferior fija -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button type="button" class="nav-btn active" data-tab="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        <span>Inicio</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="workout">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>
+        <span>Entrenar</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="ranking">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21V9H4v12h4Zm6 0V4h-4v17h4Zm6 0v-8h-4v8h4Z"/></svg>
+        <span>Ranking</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="history">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3 9M3 4v5h5"/></svg>
+        <span>Historial</span>
+      </button>
+
+      <button type="button" class="nav-btn" data-tab="profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0"/></svg>
+        <span>Perfil</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= MODALES (BOTTOM SHEETS) ================= -->
+
+  <!-- Modal 1: Selector de ejercicios -->
+  <div id="modal-exercise-picker" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="picker-title">Agregar ejercicio</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-exercise-picker" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="picker-controls">
+        <input
+          type="search"
+          id="exercise-search-input"
+          class="input-field"
+          placeholder="Buscar ejercicio (ej. Banca, Remo...)"
+          autocomplete="off"
+        />
+        <div id="exercise-group-filters" class="chip-scroll"></div>
+      </div>
+
+      <div id="exercise-picker-list" class="modal-scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Editor de rutinas -->
+  <div id="modal-routine-editor" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="routine-editor-title">
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="routine-editor-title">Editar rutina</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-routine-editor" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field-label" for="routine-name-input">Nombre de la rutina</label>
+        <input
+          type="text"
+          id="routine-name-input"
+          class="input-field"
+          placeholder="Ej. Torso Fuerza"
+          maxlength="45"
+        />
+
+        <div class="section-row mt-16">
+          <span class="field-label mb-0">Ejercicios incluidos</span>
+          <button type="button" id="btn-routine-add-ex" class="btn-secondary btn-sm">+ Agregar</button>
+        </div>
+
+        <div id="routine-exercises-list" class="stack-sm mt-8"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-routine-delete" class="btn-danger-ghost hidden">Eliminar</button>
+        <button type="button" id="btn-routine-save" class="btn-primary flex-1">Guardar rutina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Resumen post-entrenamiento / Nuevos PRs -->
+  <div id="modal-session-summary" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div id="session-summary-content" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary flex-1" data-close-modal="modal-session-summary">
+          Listo, a recuperar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Genérico (detalles de sesión, comparativa cara a cara, edición de perfil) -->
+  <div id="modal-generic" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h3 id="modal-generic-title">Detalle</h3>
+        <button type="button" class="btn-icon" data-close-modal="modal-generic" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-generic-body" class="modal-body"></div>
+      <div id="modal-generic-footer" class="modal-footer hidden"></div>
+    </div>
+  </div>
+
+  <!-- Notificaciones flotantes (Toasts) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
