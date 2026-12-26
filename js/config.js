@@ -3,7 +3,7 @@ export const CONFIG = {
   APP_VERSION: '1.0.0',
 
   // Pega aquí la URL /exec de tu Google Apps Script publicado
-  API_URL: 'https://script.google.com/macros/s/TU_ID_AQUI/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyV1_JYAFoN5EsI_hi2snbkdJZOvd_p1HmA0HFTAn2Awz1_4dk9B7aF0iBX205KVbp-4A/exec',
 
   // Base de datos local IndexedDB
   DB_NAME: 'GymRankDB',
