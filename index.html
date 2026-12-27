@@ -6,251 +6,508 @@
     name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
   />
-  <meta name="theme-color" content="#0b0f19" />
+  <meta name="theme-color" content="#090d16" />
   <meta name="color-scheme" content="dark" />
 
-  <!-- Integración nativa iPhone (Safari PWA) -->
+  <!-- Integración nativa iPhone (PWA) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GymRank" />
+  <meta name="apple-mobile-web-app-title" content="Gym RPG" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
 
-  <title>GymRank</title>
+  <title>Gym RPG</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
 
-  <!-- Pantalla de carga inicial -->
-  <div id="splash-loader" class="splash-screen">
-    <div class="splash-logo">⚡</div>
-    <h1 class="splash-title">GymRank</h1>
-    <p id="splash-status" class="splash-subtitle">Cargando base de datos local...</p>
+  <!-- Splash de arranque -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="brand-emblem">⚔️</div>
+    <h1 class="splash-title">GYM RPG</h1>
+    <p id="splash-status" class="muted text-sm">Verificando sesión segura...</p>
     <div class="spinner"></div>
   </div>
 
-  <!-- Pantalla de acceso por Usuario + PIN -->
-  <section id="auth-screen" class="auth-screen hidden" aria-label="Acceso de usuario">
-    <div class="auth-inner">
-      <div class="auth-header">
-        <div class="auth-badge">⚡ GYMRANK</div>
-        <h2>¿Quién entrena hoy?</h2>
-        <p id="auth-subtitle" class="muted">Elige tu perfil e ingresa tu PIN</p>
-      </div>
-
-      <!-- Paso 1: Selección de usuario -->
-      <div id="auth-user-list" class="auth-user-grid"></div>
-
-      <!-- Paso 2: Teclado PIN -->
-      <div id="auth-pin-panel" class="auth-pin-panel hidden">
-        <div class="selected-user-pill">
-          <span id="pin-user-avatar" class="avatar-sm">🏋️</span>
-          <span id="pin-user-name" class="font-bold">Usuario</span>
-          <button type="button" id="btn-change-user" class="btn-link">Cambiar</button>
-        </div>
-
-        <div id="pin-dots" class="pin-dots" aria-label="PIN de 4 dígitos">
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-        </div>
-
-        <p id="auth-error" class="auth-error hidden"></p>
-
-        <div class="pin-keypad" id="pin-keypad">
-          <button type="button" class="pin-key" data-key="1">1</button>
-          <button type="button" class="pin-key" data-key="2">2</button>
-          <button type="button" class="pin-key" data-key="3">3</button>
-          <button type="button" class="pin-key" data-key="4">4</button>
-          <button type="button" class="pin-key" data-key="5">5</button>
-          <button type="button" class="pin-key" data-key="6">6</button>
-          <button type="button" class="pin-key" data-key="7">7</button>
-          <button type="button" class="pin-key" data-key="8">8</button>
-          <button type="button" class="pin-key" data-key="9">9</button>
-          <button type="button" class="pin-key pin-key-ghost" data-key="clear">C</button>
-          <button type="button" class="pin-key" data-key="0">0</button>
-          <button type="button" class="pin-key pin-key-ghost" data-key="back">⌫</button>
+  <!-- ================= PANTALLA DE AUTENTICACIÓN ================= -->
+  <section id="auth-screen" class="auth-screen hidden" aria-label="Autenticación">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-emblem brand-emblem-sm">⚔️</div>
+        <div>
+          <span class="eyebrow">PLATAFORMA DE PROGRESIÓN</span>
+          <h1>GYM RPG</h1>
         </div>
       </div>
 
-      <div class="auth-footer">
-        <button type="button" id="btn-auth-refresh" class="btn-ghost btn-sm">
-          ↻ Actualizar lista del grupo
+      <div class="segmented" role="tablist">
+        <button type="button" class="seg-btn active" data-auth-tab="login">Iniciar sesión</button>
+        <button type="button" class="seg-btn" data-auth-tab="register">Crear cuenta</button>
+        <button type="button" class="seg-btn" data-auth-tab="recover">Recuperar</button>
+      </div>
+
+      <div id="auth-alert" class="alert hidden" role="alert"></div>
+
+      <!-- Formulario 1: Login -->
+      <form id="form-login" class="stack-md" autocomplete="on">
+        <div>
+          <label class="field-label" for="login-username">Nombre de usuario</label>
+          <input type="text" id="login-username" class="input-field" placeholder="ej. shadow_lift" autocomplete="username" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="login-password">Contraseña</label>
+          <input type="password" id="login-password" class="input-field" placeholder="Tu contraseña" autocomplete="current-password" required />
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="login-remember" checked />
+          <span>Mantener sesión activa durante 30 días en este dispositivo</span>
+        </label>
+
+        <button type="submit" id="btn-login-submit" class="btn-primary btn-block">
+          Entrar a Gym RPG
         </button>
-      </div>
+      </form>
+
+      <!-- Formulario 2: Registro -->
+      <form id="form-register" class="stack-md hidden" autocomplete="off">
+        <div>
+          <label class="field-label" for="reg-username">Nombre de usuario único</label>
+          <input type="text" id="reg-username" class="input-field" placeholder="3-20 caracteres (letras, números y _)" pattern="[A-Za-z0-9_]{3,20}" maxlength="20" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="reg-display">Nombre visible de personaje</label>
+          <input type="text" id="reg-display" class="input-field" placeholder="Ej. ShadowLift" minlength="2" maxlength="32" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="reg-password">Contraseña segura</label>
+          <input type="password" id="reg-password" class="input-field" placeholder="Mín. 8 caracteres con letra y número" minlength="8" maxlength="72" autocomplete="new-password" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="reg-password-confirm">Confirmar contraseña</label>
+          <input type="password" id="reg-password-confirm" class="input-field" placeholder="Repite tu contraseña" minlength="8" maxlength="72" autocomplete="new-password" required />
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="reg-remember" checked />
+          <span>Recordar sesión 30 días (tu perfil inicia privado por defecto)</span>
+        </label>
+
+        <button type="submit" id="btn-register-submit" class="btn-primary btn-block">
+          Crear personaje y entrar
+        </button>
+      </form>
+
+      <!-- Formulario 3: Recuperación segura -->
+      <form id="form-recover" class="stack-md hidden" autocomplete="off">
+        <p class="text-sm muted">
+          Ingresa tu usuario y tu <strong>código de recuperación</strong>. Al restablecer la contraseña se cerrarán todas tus sesiones anteriores.
+        </p>
+
+        <div>
+          <label class="field-label" for="rec-username">Nombre de usuario</label>
+          <input type="text" id="rec-username" class="input-field" placeholder="Tu usuario" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="rec-code">Código de recuperación</label>
+          <input type="text" id="rec-code" class="input-field input-mono" placeholder="GRPG-XXXX-XXXX-XXXX" required />
+        </div>
+
+        <div>
+          <label class="field-label" for="rec-new-password">Nueva contraseña</label>
+          <input type="password" id="rec-new-password" class="input-field" placeholder="Mín. 8 caracteres con letra y número" minlength="8" maxlength="72" autocomplete="new-password" required />
+        </div>
+
+        <button type="submit" id="btn-recover-submit" class="btn-primary btn-block">
+          Restablecer contraseña
+        </button>
+      </form>
     </div>
   </section>
 
-  <!-- Contenedor principal de la App -->
-  <div id="app-shell" class="app-shell hidden">
+  <!-- ================= APLICACIÓN PRINCIPAL (RESPONSIVE PC + IPHONE) ================= -->
+  <div id="app-layout" class="app-layout hidden">
 
-    <!-- Encabezado fijo -->
-    <header class="app-header">
-      <div class="header-left">
-        <span id="header-avatar" class="avatar-sm">🏋️</span>
-        <div class="header-titles">
-          <h1 id="header-title">Inicio</h1>
-          <span id="header-subtitle" class="header-sub">Hierro I</span>
+    <!-- Barra lateral fija (PC / Escritorio >= 900px) -->
+    <aside class="desktop-sidebar" aria-label="Menú lateral">
+      <div class="sidebar-brand">
+        <div class="brand-emblem brand-emblem-xs">⚔️</div>
+        <div>
+          <div class="sidebar-title">GYM RPG</div>
+          <div class="text-xs muted">v3.0 · Edición Completa</div>
         </div>
       </div>
 
-      <div class="header-right">
-        <!-- Indicador rápido si hay un entrenamiento en curso en otra pestaña -->
-        <button type="button" id="active-workout-pill" class="pill-live hidden">
-          <span class="live-dot"></span>
-          <span id="active-workout-clock">00:00</span>
+      <div id="sidebar-user-card" class="sidebar-user-card"></div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="side-link active" data-nav="home">
+          <span class="nav-ico">🏠</span><span>Inicio</span>
+        </button>
+        <button type="button" class="side-link" data-nav="workout">
+          <span class="nav-ico">🏋️</span><span>Entrenar</span>
+        </button>
+        <button type="button" class="side-link" data-nav="progress">
+          <span class="nav-ico">📈</span><span>Progreso</span>
+        </button>
+        <button type="button" class="side-link" data-nav="activity">
+          <span class="nav-ico">🔥</span><span>Actividad</span>
+        </button>
+        <button type="button" class="side-link" data-nav="rankings">
+          <span class="nav-ico">🏆</span><span>Rankings</span>
+        </button>
+        <button type="button" class="side-link" data-nav="profile">
+          <span class="nav-ico">🛡️</span><span>Perfil</span>
         </button>
 
-        <!-- Estado de sincronización / Cola offline -->
-        <button type="button" id="sync-badge" class="sync-badge" title="Sincronizar ahora">
-          <span class="sync-dot"></span>
-          <span id="sync-badge-text">Sync</span>
+        <div class="sidebar-divider"></div>
+
+        <button type="button" id="btn-sidebar-coach" class="side-link">
+          <span class="nav-ico">🤖</span><span>Entrenador IA</span>
+        </button>
+
+        <button type="button" class="side-link" data-nav="notifications">
+          <span class="nav-ico">🔔</span>
+          <span>Notificaciones</span>
+          <span id="sidebar-notif-badge" class="badge-count hidden">0</span>
+        </button>
+
+        <button type="button" id="sidebar-admin-btn" class="side-link hidden" data-nav="admin">
+          <span class="nav-ico">⚙️</span><span>Administración</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btn-sidebar-logout" class="btn-ghost btn-block btn-sm">
+          Cerrar sesión
         </button>
       </div>
-    </header>
+    </aside>
 
-    <!-- Área con scroll interno único -->
-    <main id="main-content" class="app-main">
-      <section id="view-home" class="view-section active"></section>
-      <section id="view-workout" class="view-section"></section>
-      <section id="view-ranking" class="view-section"></section>
-      <section id="view-history" class="view-section"></section>
-      <section id="view-profile" class="view-section"></section>
-    </main>
-
-    <!-- Barra flotante del temporizador de descanso -->
-    <div id="rest-timer-bar" class="rest-timer-bar hidden" role="status" aria-live="polite">
-      <div class="rest-timer-info">
-        <span class="rest-label">Descanso</span>
-        <strong id="rest-timer-display" class="rest-clock">01:30</strong>
-      </div>
-      <div class="rest-timer-actions">
-        <button type="button" class="btn-chip" data-rest-delta="-15">-15s</button>
-        <button type="button" class="btn-chip" data-rest-delta="15">+15s</button>
-        <button type="button" id="btn-rest-skip" class="btn-chip btn-chip-danger">Saltar</button>
-      </div>
-      <div class="rest-progress-track">
-        <div id="rest-progress-fill" class="rest-progress-fill"></div>
-      </div>
-    </div>
-
-    <!-- Navegación inferior fija -->
-    <nav class="bottom-nav" aria-label="Navegación principal">
-      <button type="button" class="nav-btn active" data-tab="home">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-        <span>Inicio</span>
-      </button>
-
-      <button type="button" class="nav-btn" data-tab="workout">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>
-        <span>Entrenar</span>
-      </button>
-
-      <button type="button" class="nav-btn" data-tab="ranking">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21V9H4v12h4Zm6 0V4h-4v17h4Zm6 0v-8h-4v8h4Z"/></svg>
-        <span>Ranking</span>
-      </button>
-
-      <button type="button" class="nav-btn" data-tab="history">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2M3.5 12a8.5 8.5 0 1 0 2.3-5.8L3 9M3 4v5h5"/></svg>
-        <span>Historial</span>
-      </button>
-
-      <button type="button" class="nav-btn" data-tab="profile">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0"/></svg>
-        <span>Perfil</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- ================= MODALES (BOTTOM SHEETS) ================= -->
-
-  <!-- Modal 1: Selector de ejercicios -->
-  <div id="modal-exercise-picker" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="picker-title">
-    <div class="modal-sheet modal-sheet-tall">
-      <div class="modal-handle"></div>
-      <div class="modal-header">
-        <h3 id="picker-title">Agregar ejercicio</h3>
-        <button type="button" class="btn-icon" data-close-modal="modal-exercise-picker" aria-label="Cerrar">✕</button>
-      </div>
-
-      <div class="picker-controls">
-        <input
-          type="search"
-          id="exercise-search-input"
-          class="input-field"
-          placeholder="Buscar ejercicio (ej. Banca, Remo...)"
-          autocomplete="off"
-        />
-        <div id="exercise-group-filters" class="chip-scroll"></div>
-      </div>
-
-      <div id="exercise-picker-list" class="modal-scroll-list"></div>
-    </div>
-  </div>
-
-  <!-- Modal 2: Editor de rutinas -->
-  <div id="modal-routine-editor" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="routine-editor-title">
-    <div class="modal-sheet modal-sheet-tall">
-      <div class="modal-handle"></div>
-      <div class="modal-header">
-        <h3 id="routine-editor-title">Editar rutina</h3>
-        <button type="button" class="btn-icon" data-close-modal="modal-routine-editor" aria-label="Cerrar">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <label class="field-label" for="routine-name-input">Nombre de la rutina</label>
-        <input
-          type="text"
-          id="routine-name-input"
-          class="input-field"
-          placeholder="Ej. Torso Fuerza"
-          maxlength="45"
-        />
-
-        <div class="section-row mt-16">
-          <span class="field-label mb-0">Ejercicios incluidos</span>
-          <button type="button" id="btn-routine-add-ex" class="btn-secondary btn-sm">+ Agregar</button>
+    <!-- Columna principal -->
+    <div class="app-stage">
+      <header class="top-header">
+        <div class="header-left">
+          <div id="header-avatar" class="avatar-chip mobile-only">⚔️</div>
+          <div>
+            <h2 id="header-title">Inicio</h2>
+            <p id="header-sub" class="text-xs muted">Nivel 1 · Cobre</p>
+          </div>
         </div>
 
-        <div id="routine-exercises-list" class="stack-sm mt-8"></div>
+        <div class="header-actions">
+          <button type="button" id="header-live-pill" class="pill-live hidden" data-nav="workout">
+            <span class="live-dot"></span>
+            <span id="header-live-clock">00:00</span>
+          </button>
+
+          <button type="button" id="header-coach-btn" class="icon-btn mobile-only" title="Entrenador IA" aria-label="Entrenador IA">
+            🤖
+          </button>
+
+          <button type="button" class="icon-btn mobile-only" data-nav="rankings" title="Rankings" aria-label="Rankings">
+            🏆
+          </button>
+
+          <button type="button" id="header-admin-btn" class="icon-btn mobile-only hidden" data-nav="admin" title="Administración" aria-label="Administración">
+            ⚙️
+          </button>
+
+          <button type="button" class="icon-btn notif-btn" data-nav="notifications" title="Notificaciones" aria-label="Notificaciones">
+            🔔
+            <span id="header-notif-dot" class="notif-dot hidden"></span>
+          </button>
+
+          <button type="button" id="btn-sync-me" class="status-pill" title="Sincronizar ahora">
+            <span class="status-dot"></span>
+            <span id="status-pill-text">Conectado</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="app-main" class="app-main">
+        <div class="content-wrap">
+          <section id="view-home" class="view active"></section>
+          <section id="view-workout" class="view"></section>
+          <section id="view-progress" class="view"></section>
+          <section id="view-activity" class="view"></section>
+          <section id="view-rankings" class="view"></section>
+          <section id="view-profile" class="view"></section>
+          <section id="view-notifications" class="view"></section>
+          <section id="view-admin" class="view"></section>
+        </div>
+      </main>
+
+      <!-- Barra flotante de temporizador de descanso -->
+      <div id="rest-bar" class="rest-bar hidden" role="status" aria-live="polite">
+        <div class="row-between" style="width:100%;">
+          <div>
+            <div class="eyebrow">DESCANSO</div>
+            <strong id="rest-bar-clock" style="font-size:20px;font-variant-numeric:tabular-nums;">01:30</strong>
+          </div>
+          <div class="row-center" style="gap:6px;">
+            <button type="button" class="btn-secondary btn-sm" data-rest-delta="-15">-15s</button>
+            <button type="button" class="btn-secondary btn-sm" data-rest-delta="15">+15s</button>
+            <button type="button" id="btn-rest-close" class="btn-danger btn-sm">Saltar</button>
+          </div>
+        </div>
+        <div class="rest-bar-track"><div id="rest-bar-fill" class="rest-bar-fill"></div></div>
       </div>
 
-      <div class="modal-footer">
-        <button type="button" id="btn-routine-delete" class="btn-danger-ghost hidden">Eliminar</button>
-        <button type="button" id="btn-routine-save" class="btn-primary flex-1">Guardar rutina</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal 3: Resumen post-entrenamiento / Nuevos PRs -->
-  <div id="modal-session-summary" class="modal-overlay hidden" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
-      <div class="modal-handle"></div>
-      <div id="session-summary-content" class="modal-body"></div>
-      <div class="modal-footer">
-        <button type="button" class="btn-primary flex-1" data-close-modal="modal-session-summary">
-          Listo, a recuperar
+      <!-- Navegación inferior fija (iPhone / móvil < 900px) -->
+      <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
+        <button type="button" class="mob-link active" data-nav="home">
+          <span class="mob-ico">🏠</span><span>Inicio</span>
         </button>
+        <button type="button" class="mob-link" data-nav="workout">
+          <span class="mob-ico">🏋️</span><span>Entrenar</span>
+        </button>
+        <button type="button" class="mob-link" data-nav="progress">
+          <span class="mob-ico">📈</span><span>Progreso</span>
+        </button>
+        <button type="button" class="mob-link" data-nav="activity">
+          <span class="mob-ico">🔥</span><span>Actividad</span>
+        </button>
+        <button type="button" class="mob-link" data-nav="profile">
+          <span class="mob-ico">🛡️</span><span>Perfil</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ================= MODALES DE TODAS LAS ETAPAS ================= -->
+
+  <!-- 1. Código de recuperación (Etapa 2) -->
+  <div id="modal-recovery-code" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🔑 Guarda tu código de recuperación</h3>
+      </div>
+      <div class="modal-body stack-md">
+        <p class="text-sm muted">
+          Gym RPG no almacena correos ni contraseñas en texto plano. Este código es la <strong>única forma</strong> de recuperar tu cuenta y <strong>solo se muestra una vez</strong>.
+        </p>
+        <div class="recovery-code-box">
+          <code id="recovery-code-value">GRPG-0000-0000-0000</code>
+          <button type="button" id="btn-copy-recovery" class="btn-secondary btn-sm">Copiar</button>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="chk-recovery-saved" />
+          <span>Ya guardé este código en un lugar seguro.</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btn-confirm-recovery-saved" class="btn-primary btn-block" disabled>Continuar</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal 4: Genérico (detalles de sesión, comparativa cara a cara, edición de perfil) -->
-  <div id="modal-generic" class="modal-overlay hidden" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
-      <div class="modal-handle"></div>
-      <div class="modal-header">
-        <h3 id="modal-generic-title">Detalle</h3>
-        <button type="button" class="btn-icon" data-close-modal="modal-generic" aria-label="Cerrar">✕</button>
+  <!-- 2. Selector de ejercicios (Etapa 3) -->
+  <div id="modal-gym-picker" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <h3>Seleccionar ejercicio</h3>
+        <button type="button" class="icon-btn" data-close-gym-modal="modal-gym-picker">✕</button>
       </div>
-      <div id="modal-generic-body" class="modal-body"></div>
-      <div id="modal-generic-footer" class="modal-footer hidden"></div>
+      <div style="padding:12px 16px 4px;" class="stack-sm">
+        <input type="search" id="picker-search" class="input-field" placeholder="Buscar ejercicio o material..." autocomplete="off" />
+        <div id="picker-groups" class="subtabs"></div>
+      </div>
+      <div id="picker-list" class="modal-scroll"></div>
     </div>
   </div>
 
-  <!-- Notificaciones flotantes (Toasts) -->
+  <!-- 3. Constructor / Editor de rutinas (Etapa 3) -->
+  <div id="modal-gym-routine" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <h3 id="rut-modal-title">Nueva rutina</h3>
+        <button type="button" class="icon-btn" data-close-gym-modal="modal-gym-routine">✕</button>
+      </div>
+      <div class="modal-scroll stack-md">
+        <div>
+          <label class="field-label" for="rut-name-input">Nombre de la rutina</label>
+          <input type="text" id="rut-name-input" class="input-field" maxlength="50" placeholder="Ej. Torso Fuerza" />
+        </div>
+        <div>
+          <label class="field-label" for="rut-desc-input">Descripción (opcional)</label>
+          <input type="text" id="rut-desc-input" class="input-field" maxlength="180" placeholder="Enfoque o notas breves" />
+        </div>
+        <div>
+          <span class="field-label">Días programados</span>
+          <div id="routine-days-selector" class="days-row"></div>
+        </div>
+        <div class="row-between">
+          <span class="section-heading">Ejercicios</span>
+          <button type="button" id="btn-rut-add-ex" class="btn-secondary btn-sm">+ Agregar ejercicio</button>
+        </div>
+        <div id="routine-editor-ex-list" class="stack-sm"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btn-rut-save" class="btn-primary btn-block">Guardar rutina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Ficha detallada de ejercicio (Etapa 3) -->
+  <div id="modal-gym-ex-detail" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <h3 id="ex-detail-title">Ejercicio</h3>
+        <button type="button" class="icon-btn" data-close-gym-modal="modal-gym-ex-detail">✕</button>
+      </div>
+      <div id="ex-detail-body" class="modal-scroll"></div>
+    </div>
+  </div>
+
+  <!-- 5. Resumen post-entrenamiento (Etapa 3 + 4) -->
+  <div id="modal-gym-summary" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div id="wk-summary-body" class="modal-body modal-scroll" style="max-height:70dvh;"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary btn-block" data-close-gym-modal="modal-gym-summary">¡Excelente!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Detalle de sesión del historial (Etapa 3) -->
+  <div id="modal-gym-detail" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <h3 id="gym-detail-title">Detalle</h3>
+        <button type="button" class="icon-btn" data-close-gym-modal="modal-gym-detail">✕</button>
+      </div>
+      <div id="gym-detail-body" class="modal-scroll"></div>
+      <div id="gym-detail-foot" class="modal-foot hidden"></div>
+    </div>
+  </div>
+
+  <!-- 7. Celebración RPG animada (Etapa 4 + 5) -->
+  <div id="modal-rpg-celebration" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box celebration-box">
+      <div id="rpg-celebration-content" class="modal-body" style="text-align:center;padding:24px 20px;"></div>
+      <div class="modal-foot">
+        <button type="button" id="btn-close-celebration" class="btn-primary btn-block">¡Continuar!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Perfil Público y Comparativa (Etapa 6) -->
+  <div id="modal-public-profile" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <h3 id="pub-prof-title">Perfil</h3>
+        <button type="button" class="icon-btn" data-close-pub-modal="1">✕</button>
+      </div>
+      <div id="pub-prof-body" class="modal-scroll"></div>
+    </div>
+  </div>
+
+  <!-- 9. Crear desafío entre amigos (Etapa 7) -->
+  <div id="modal-create-challenge" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <h3>⚔️ Crear desafío</h3>
+        <button type="button" class="icon-btn" data-close-chl-modal="1">✕</button>
+      </div>
+      <form id="form-create-challenge" class="modal-scroll stack-md">
+        <div>
+          <label class="field-label" for="chl-title">Nombre del desafío</label>
+          <input type="text" id="chl-title" class="input-field" maxlength="60" placeholder="Ej. 3 entrenos esta semana" required />
+        </div>
+        <div>
+          <label class="field-label" for="chl-type">Tipo de objetivo</label>
+          <select id="chl-type" class="input-field">
+            <option value="workouts_count">Completar sesiones</option>
+            <option value="sets_count">Acumular series efectivas</option>
+            <option value="prs_count">Mejorar marcas personales (PRs)</option>
+            <option value="streak_weeks">Semanas de constancia</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" id="chl-unit-label" for="chl-target">Objetivo (sesiones)</label>
+            <input type="number" id="chl-target" class="input-field" min="1" max="35" value="3" required />
+          </div>
+          <div>
+            <label class="field-label" for="chl-days">Duración (días)</label>
+            <select id="chl-days" class="input-field">
+              <option value="7" selected>7 días (1 semana)</option>
+              <option value="14">14 días (2 semanas)</option>
+              <option value="28">28 días (4 semanas)</option>
+              <option value="60">60 días</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <span class="field-label">Invitar amigos (vacío = reto personal)</span>
+          <div id="chl-friends-list" class="stack-sm"></div>
+        </div>
+        <button type="submit" id="btn-submit-challenge" class="btn-primary btn-block">Crear desafío</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. Entrenador Inteligente IA (Etapa 8) -->
+  <div id="modal-ai-coach" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <div class="row-center" style="gap:8px;">
+          <h3>🤖 Entrenador IA</h3>
+          <span id="coach-quota-badge" class="tag-pill">IA</span>
+        </div>
+        <button type="button" class="icon-btn" data-close-coach-modal="1">✕</button>
+      </div>
+      <div id="coach-modal-body" class="modal-scroll"></div>
+    </div>
+  </div>
+
+  <!-- 11. Ajuste RPG auditado (Etapa 9 Admin) -->
+  <div id="modal-admin-rpg" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head row-between">
+        <h3 id="adm-rpg-title">Ajustar RPG</h3>
+        <button type="button" class="icon-btn" data-close-adm-modal="1">✕</button>
+      </div>
+      <form id="form-admin-rpg" class="modal-body stack-md">
+        <div>
+          <label class="field-label" for="adm-rpg-xp">Ajuste de XP (máx. ±25,000)</label>
+          <input type="number" id="adm-rpg-xp" class="input-field" min="-25000" max="25000" value="0" required />
+        </div>
+        <div>
+          <label class="field-label" for="adm-rpg-rank">Rango asignado</label>
+          <select id="adm-rpg-rank" class="input-field"></select>
+        </div>
+        <div>
+          <label class="field-label" for="adm-rpg-reason">Motivo (obligatorio para auditoría)</label>
+          <input type="text" id="adm-rpg-reason" class="input-field" maxlength="140" placeholder="Ej. Corrección por error de registro" required />
+        </div>
+        <button type="submit" id="btn-adm-rpg-save" class="btn-primary btn-block">Aplicar ajuste auditado</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 12. Personalizar Dashboard de Inicio (Etapa 10) -->
+  <div id="modal-dashboard-config" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head row-between">
+        <h3>🎛️ Personalizar Dashboard</h3>
+        <button type="button" class="icon-btn" data-close-dash-modal="1">✕</button>
+      </div>
+      <form id="form-dashboard-config" class="modal-body stack-md">
+        <p class="text-xs muted">Elige qué módulos mostrar en tu pantalla de Inicio para mantenerla limpia y enfocada.</p>
+        <div id="dash-widgets-list" class="stack-sm"></div>
+        <button type="submit" id="btn-save-dash-config" class="btn-primary btn-block">Guardar diseño</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notificaciones flotantes -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>

@@ -1,23 +1,22 @@
-# GymRank PWA
+# Gym RPG v3.0 — Guía de Instalación (3 ZIPs)
 
-Tracker de gimnasio offline-first con sistema de rangos (Hierro I -> Campeón), mapa muscular, PRs en vivo y ranking para grupos pequeños (3 a 6 personas), sin suscripciones.
+Los 3 ZIPs comparten la misma carpeta raíz `gym-rpg/`. Descomprime los 3 en el mismo directorio para fusionar todo el proyecto:
 
-## Instalación rápida
+1. **ZIP 1 (`gym-rpg-1-backend.zip`)** -> `backend/Codigo.gs` + `README.md`
+2. **ZIP 2 (`gym-rpg-2-frontend-base.zip`)** -> `index.html`, `manifest.json`, `sw.js`, `css/styles.css`, `icons/`, `js/config.js`, `js/api.js`, `js/storage.js`, `js/exercises.js`
+3. **ZIP 3 (`gym-rpg-3-frontend-modulos.zip`)** -> `js/gym.js`, `js/progress.js`, `js/rpg.js`, `js/motivation.js`, `js/social.js`, `js/competition.js`, `js/coach.js`, `js/admin.js`, `js/app.js`
 
-1. **Google Sheets + Apps Script (Backend)**
-   - Crea una hoja nueva en Google Sheets.
-   - Ve a **Extensiones -> Apps Script**, borra el código inicial y pega el contenido de `backend/Codigo.gs`.
-   - Ejecuta la función `setupDatabase` una vez y otorga los permisos.
-   - Edita los usuarios y PINs en la pestaña `Usuarios`.
-   - Ve a **Implementar -> Nueva implementación -> Aplicación web** (*Ejecutar como: Yo*, *Acceso: Cualquier usuario*) y copia la URL terminada en `/exec`.
+## Pasos de despliegue
 
-2. **Conectar la PWA**
-   - Abre `js/config.js` y pega tu URL `/exec` en `API_URL`.
+1. **Backend (Google Apps Script)**
+   - Abre tu Google Sheet -> **Extensiones -> Apps Script**.
+   - Reemplaza todo el contenido por `backend/Codigo.gs` y guarda.
+   - Ejecuta `setupGymRPGDatabase()` una vez (crea las 15 pestañas).
+   - Opcional (Entrenador IA con Gemini): pega tu API Key en `setGeminiApiKey()`, ejecútala una vez y borra la clave del código.
+   - Ve a **Implementar -> Gestionar implementaciones -> Editar -> Versión: Nueva versión -> Implementar**.
+   - Después de registrar tu usuario en la app, pon tu username en `promoteUserToAdmin()` y ejecútala una vez para activar el Panel de Administración.
 
-3. **Publicar en GitHub Pages**
-   - Sube todos los archivos de esta carpeta a un repositorio público en GitHub (la carpeta `backend/` es opcional en el repo).
-   - Activa **Settings -> Pages -> Deploy from a branch (`main` / `root`)**.
-   - Abre el enlace en Safari (iPhone) o Chrome (Android) y elige **Agregar a pantalla de inicio**.
-
-4. **Actualizaciones futuras**
-   - Cada vez que modifiques código en GitHub, incrementa `CACHE_NAME` en `sw.js` (ej. `gymrank-v1.0.1`) para refrescar la caché en los teléfonos.
+2. **Frontend (GitHub Pages)**
+   - `js/config.js` ya viene apuntando a tu URL `/exec`.
+   - Sube el contenido de `gym-rpg/` (excepto `backend/` si no quieres subir el `.gs`) a tu repositorio de GitHub Pages en la rama `main` (`/`).
+   - Instala la PWA desde Safari en iPhone (**Compartir -> Agregar a pantalla de inicio**) o Chrome en Android/PC.

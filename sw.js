@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymrank-v1.0.0';
+const CACHE_NAME = 'gymrpg-v3.0.0-final';
 
 const APP_SHELL = [
   './',
@@ -6,11 +6,17 @@ const APP_SHELL = [
   './manifest.json',
   './css/styles.css',
   './js/config.js',
-  './js/ranks.js',
-  './js/db.js',
   './js/api.js',
-  './js/workout.js',
-  './js/views.js',
+  './js/exercises.js',
+  './js/storage.js',
+  './js/gym.js',
+  './js/progress.js',
+  './js/rpg.js',
+  './js/motivation.js',
+  './js/social.js',
+  './js/competition.js',
+  './js/coach.js',
+  './js/admin.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -28,9 +34,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((oldKey) => caches.delete(oldKey))
+        keys.filter((k) => k !== CACHE_NAME).map((old) => caches.delete(old))
       ))
       .then(() => self.clients.claim())
   );
@@ -42,7 +46,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Nunca interceptar llamadas al backend de Google Apps Script
+  // Jamás cachear llamadas al backend de Google Apps Script ni datos privados
   if (
     url.hostname.includes('script.google.com') ||
     url.hostname.includes('googleusercontent.com')
@@ -50,7 +54,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Solo cachear recursos del mismo origen
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
@@ -66,9 +69,7 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => {
-          if (req.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
+          if (req.mode === 'navigate') return caches.match('./index.html');
           return new Response('Sin conexión', { status: 503 });
         });
     })

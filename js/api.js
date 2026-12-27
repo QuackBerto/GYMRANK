@@ -1,456 +1,314 @@
 /**
- * Cliente API para Google Apps Script (Codigo.gs) con soporte Offline-First
+ * ============================================================================
+ * GYM RPG — CLIENTE HTTP COMPLETO (ETAPAS 2 A 10 UNIFICADAS)
+ * ============================================================================
  */
 
 import { CONFIG } from './config.js';
-import {
-  getCacheGrupo,
-  saveCacheGrupo,
-  saveSesionHistorial,
-  saveHistorialBatch,
-  deleteSesionHistorial,
-  clearSesionActiva,
-  enqueueAction,
-  getColaPendientes,
-  updateColaItem,
-  removeColaItem,
-  countColaPendientes
-} from './db.js';
 
-const REQUEST_TIMEOUT_MS = 15000;
-let isFlushingQueue = false;
+let onUnauthorizedCallback = null;
 
-/* ==========================================================================
-   1. SESIÓN LOCAL (USER_ID + PIN) Y VALIDACIÓN DE URL
-   ========================================================================== */
+export function setOnUnauthorized(cb) {
+  onUnauthorizedCallback = cb;
+}
 
-export function isApiConfigured() {
+export function getToken() {
   return (
-    typeof CONFIG.API_URL === 'string' &&
-    CONFIG.API_URL.startsWith('https://script.google.com/') &&
-    !CONFIG.API_URL.includes('TU_ID_AQUI')
+    localStorage.getItem(CONFIG.TOKEN_STORAGE_KEY) ||
+    sessionStorage.getItem(CONFIG.TOKEN_STORAGE_KEY) ||
+    null
   );
 }
 
-export function getAuth() {
+export function saveToken(token, remember = true) {
+  clearToken();
+  if (!token) return;
+  if (remember) {
+    localStorage.setItem(CONFIG.TOKEN_STORAGE_KEY, token);
+  } else {
+    sessionStorage.setItem(CONFIG.TOKEN_STORAGE_KEY, token);
+  }
+}
+
+export function clearToken() {
+  localStorage.removeItem(CONFIG.TOKEN_STORAGE_KEY);
+  sessionStorage.removeItem(CONFIG.TOKEN_STORAGE_KEY);
+  localStorage.removeItem(CONFIG.USER_CACHE_KEY);
+}
+
+export function saveUserSnapshot(user) {
   try {
-    const raw = localStorage.getItem(CONFIG.AUTH_STORAGE_KEY);
+    if (user) localStorage.setItem(CONFIG.USER_CACHE_KEY, JSON.stringify(user));
+  } catch (_) {}
+}
+
+export function getUserSnapshot() {
+  try {
+    const raw = localStorage.getItem(CONFIG.USER_CACHE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (_) {
     return null;
   }
 }
 
-export function saveAuth(userId, pin) {
-  const auth = { user_id: String(userId), pin: String(pin) };
-  localStorage.setItem(CONFIG.AUTH_STORAGE_KEY, JSON.stringify(auth));
-  return auth;
+export function detectDeviceLabel() {
+  const ua = navigator.userAgent || '';
+  let os = 'Equipo';
+  if (/iPhone/i.test(ua)) os = 'iPhone';
+  else if (/iPad/i.test(ua)) os = 'iPad';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Mac OS X/i.test(ua)) os = 'Mac';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Navegador';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/CriOS|Chrome/i.test(ua)) browser = 'Chrome';
+  else if (/FxiOS|Firefox/i.test(ua)) browser = 'Firefox';
+  else if (/Safari/i.test(ua)) browser = 'Safari';
+
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+  return `${os} · ${standalone ? 'App PWA' : browser}`;
 }
 
-export function clearAuth() {
-  localStorage.removeItem(CONFIG.AUTH_STORAGE_KEY);
+export function detectTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Mexico_City';
+  } catch (_) {
+    return 'America/Mexico_City';
+  }
 }
 
-/* ==========================================================================
-   2. TRANSPORTE HTTP (SIN PREFLIGHT CORS Y CON TIMEOUT)
-   ========================================================================== */
+async function request(action, data = {}, { requireToken = true } = {}) {
+  const payload = { action, ...data };
 
-async function fetchWithTimeout(url, options = {}) {
+  if (requireToken) {
+    const token = getToken();
+    if (!token) {
+      return { ok: false, code: 'NO_TOKEN', error: 'No hay sesión activa.' };
+    }
+    payload.token = token;
+  }
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), CONFIG.REQUEST_TIMEOUT_MS);
 
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    if (!res.ok) {
-      throw new Error(`Error HTTP ${res.status}`);
+    const res = await fetch(CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+
+    if (!res.ok) throw new Error(`Error del servidor (HTTP ${res.status})`);
+
+    const json = await res.json();
+
+    if (
+      requireToken &&
+      !json.ok &&
+      ['UNAUTHORIZED', 'SESSION_REVOKED', 'SESSION_EXPIRED', 'ACCOUNT_SUSPENDED'].includes(json.code)
+    ) {
+      clearToken();
+      if (typeof onUnauthorizedCallback === 'function') {
+        onUnauthorizedCallback(json.error || 'Tu sesión expiró.');
+      }
     }
-    return await res.json();
+
+    return json;
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('Tiempo de espera agotado al conectar con el servidor.');
+      return { ok: false, code: 'TIMEOUT', error: 'El servidor tardó demasiado en responder.' };
     }
-    throw err;
+    if (!navigator.onLine) {
+      return { ok: false, code: 'OFFLINE', error: 'Sin conexión a internet.' };
+    }
+    return { ok: false, code: 'NETWORK_ERROR', error: err.message || 'Error de conexión.' };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function apiGet(params = {}) {
-  if (!isApiConfigured()) {
-    throw new Error('API_URL no configurada en js/config.js.');
-  }
-  const query = new URLSearchParams(params).toString();
-  return fetchWithTimeout(`${CONFIG.API_URL}?${query}`, {
-    method: 'GET',
-    cache: 'no-store'
-  });
-}
+export const api = {
+  // --- Etapa 2: Autenticación, Sesiones y Privacidad ---
+  ping: () => request('ping', {}, { requireToken: false }),
 
-async function apiPost(body = {}) {
-  if (!isApiConfigured()) {
-    throw new Error('API_URL no configurada en js/config.js.');
-  }
-  return fetchWithTimeout(CONFIG.API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body)
-  });
-}
-
-/* ==========================================================================
-   3. LECTURA Y SINCRONIZACIÓN DEL GRUPO
-   ========================================================================== */
-
-export async function loginUsuario(userId, pin) {
-  if (!isApiConfigured()) {
-    const cache = await ensureDemoCacheIfEmpty();
-    const found = cache.usuarios.find((u) => u.user_id === String(userId));
-    if (!found) return { ok: false, error: 'Usuario no encontrado en modo local.' };
-    saveAuth(userId, pin);
-    return { ok: true, usuario: found, demo: true };
-  }
-
-  const res = await apiPost({
-    action: 'login',
-    user_id: String(userId),
-    pin: String(pin)
-  });
-
-  if (res.ok) {
-    saveAuth(userId, pin);
-  }
-  return res;
-}
-
-export async function syncGrupo({ incluirHistorialUserId = null } = {}) {
-  if (!isApiConfigured()) {
-    const demoCache = await ensureDemoCacheIfEmpty();
-    return {
-      ok: true,
-      source: 'demo',
-      data: demoCache,
-      pendingCount: await countColaPendientes()
-    };
-  }
-
-  if (!navigator.onLine) {
-    return {
-      ok: false,
-      offline: true,
-      source: 'cache',
-      data: await getCacheGrupo(),
-      pendingCount: await countColaPendientes()
-    };
-  }
-
-  await procesarColaPendientes();
-
-  try {
-    const res = await apiGet({
-      action: 'sync',
-      limit: CONFIG.SYNC_HISTORIAL_LIMIT
-    });
-
-    if (!res.ok) {
-      throw new Error(res.error || 'Error al sincronizar el grupo.');
+  register: async ({ username, display_name, password, remember = true }) => {
+    const res = await request('register', {
+      username,
+      display_name,
+      password,
+      remember,
+      timezone: detectTimezone(),
+      device_label: detectDeviceLabel()
+    }, { requireToken: false });
+    if (res.ok && res.token) {
+      saveToken(res.token, remember);
+      saveUserSnapshot(res.user);
     }
+    return res;
+  },
 
-    const updatedCache = {
-      usuarios: res.usuarios || [],
-      prs: res.prs || [],
-      historial_reciente: res.historial_reciente || [],
-      lastSync: res.timestamp || new Date().toISOString()
-    };
-
-    await saveCacheGrupo(updatedCache);
-
-    if (incluirHistorialUserId) {
-      try {
-        const histRes = await apiGet({
-          action: 'historial',
-          user_id: String(incluirHistorialUserId),
-          limit: 150,
-          series: '1'
-        });
-
-        if (histRes.ok && Array.isArray(histRes.historial)) {
-          await saveHistorialBatch(histRes.historial);
-        }
-      } catch (_) {}
+  login: async ({ username, password, remember = true }) => {
+    const res = await request('login', {
+      username,
+      password,
+      remember,
+      device_label: detectDeviceLabel()
+    }, { requireToken: false });
+    if (res.ok && res.token) {
+      saveToken(res.token, remember);
+      saveUserSnapshot(res.user);
     }
+    return res;
+  },
 
-    return {
-      ok: true,
-      source: 'network',
-      data: updatedCache,
-      pendingCount: await countColaPendientes()
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      source: 'cache',
-      error: err.message || String(err),
-      data: await getCacheGrupo(),
-      pendingCount: await countColaPendientes()
-    };
-  }
-}
+  recoverPassword: ({ username, recovery_code, new_password }) =>
+    request('recover_password', { username, recovery_code, new_password }, { requireToken: false }),
 
-/* ==========================================================================
-   4. ESCRITURA OFFLINE-FIRST (OPTIMISTA + COLA)
-   ========================================================================== */
+  me: async () => {
+    const res = await request('me');
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-export async function guardarSesionOfflineFirst(sesion, prsActualizados = [], perfilActualizado = {}) {
-  const auth = getAuth();
-  if (!auth) throw new Error('No hay una sesión de usuario activa.');
+  logout: async () => {
+    const res = await request('logout');
+    clearToken();
+    return res;
+  },
 
-  const sesionCompleta = {
-    ...sesion,
-    user_id: auth.user_id,
-    fecha: sesion.fecha || new Date().toISOString()
-  };
+  logoutAll: async () => {
+    const res = await request('logout_all');
+    if (res.ok) clearToken();
+    return res;
+  },
 
-  await saveSesionHistorial(sesionCompleta);
-  await clearSesionActiva();
-  await aplicarSesionOptimistaEnCache(auth.user_id, sesionCompleta, prsActualizados, perfilActualizado);
+  getSessions: () => request('get_sessions'),
+  revokeSession: (session_id) => request('revoke_session', { session_id }),
+  changePassword: (current_password, new_password) =>
+    request('change_password', { current_password, new_password }),
+  regenerateRecoveryCode: (current_password) =>
+    request('regenerate_recovery_code', { current_password }),
 
-  if (isApiConfigured()) {
-    await enqueueAction('guardar_sesion', {
-      action: 'guardar_sesion',
-      user_id: auth.user_id,
-      pin: auth.pin,
-      sesion: sesionCompleta,
-      prs_actualizados: prsActualizados,
-      perfil_actualizado: perfilActualizado
-    });
-  }
+  updateMyProfile: async (fields) => {
+    const res = await request('update_my_profile', fields);
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-  const flush = await procesarColaPendientes();
+  updatePrivacy: async (privacy, notif_prefs) => {
+    const res = await request('update_privacy', { privacy, notif_prefs });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-  return {
-    ok: true,
-    synced: isApiConfigured() ? flush.remaining === 0 : false,
-    pendingCount: flush.remaining
-  };
-}
+  updateBodyMetrics: async (metrics) => {
+    const res = await request('update_body_metrics', metrics);
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-export async function actualizarPerfilOfflineFirst(campos = {}) {
-  const auth = getAuth();
-  if (!auth) throw new Error('No hay una sesión de usuario activa.');
+  // --- Etapa 3: Gimnasio ---
+  getGymBundle: (limit = 100) => request('get_gym_bundle', { limit }),
+  getWorkouts: (limit = 120) => request('get_workouts', { limit }),
+  getPRs: () => request('get_prs'),
+  saveRoutine: (routine) => request('save_routine', { routine }),
+  duplicateRoutine: (routine_id) => request('duplicate_routine', { routine_id }),
+  deleteRoutine: (routine_id) => request('delete_routine', { routine_id }),
+  saveWorkout: async (workout) => {
+    const res = await request('save_workout', { workout });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
+  deleteWorkout: (workout_id) => request('delete_workout', { workout_id }),
 
-  const cache = await getCacheGrupo();
-  cache.usuarios = cache.usuarios.map((u) => (
-    u.user_id === auth.user_id ? { ...u, ...campos } : u
-  ));
-  await saveCacheGrupo(cache);
+  // --- Etapa 4: Motor RPG ---
+  getRPGProfile: async () => {
+    const res = await request('get_rpg_profile');
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
+  equipTitle: async (title) => {
+    const res = await request('equip_title', { title });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
+  equipFavoriteBadges: async (badges) => {
+    const res = await request('equip_favorite_badges', { badges });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-  if (isApiConfigured()) {
-    await enqueueAction('actualizar_perfil', {
-      action: 'actualizar_perfil',
-      user_id: auth.user_id,
-      pin: auth.pin,
-      ...campos
-    });
-  }
+  // --- Etapa 5: Motivación ---
+  getMotivationBundle: async () => {
+    const res = await request('get_motivation_bundle');
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
+  claimMission: async (mission_id) => {
+    const res = await request('claim_mission', { mission_id });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
+  updatePet: async ({ name, species, skin }) => {
+    const res = await request('update_pet', { name, species, skin });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-  const flush = await procesarColaPendientes();
-  return { ok: true, synced: flush.remaining === 0, pendingCount: flush.remaining };
-}
+  // --- Etapa 6: Comunidad y Notificaciones ---
+  searchUsers: (query) => request('search_users', { query }),
+  getFriendsBundle: () => request('get_friends_bundle'),
+  sendFriendRequest: (target_user_id) => request('send_friend_request', { target_user_id }),
+  respondFriendRequest: (requester_user_id, decision) =>
+    request('respond_friend_request', { requester_user_id, decision }),
+  removeFriend: (target_user_id) => request('remove_friend', { target_user_id }),
+  blockUser: (target_user_id) => request('block_user', { target_user_id }),
+  unblockUser: (target_user_id) => request('unblock_user', { target_user_id }),
+  getPublicProfile: (target_user_id) => request('get_public_profile', { target_user_id }),
+  getActivityFeed: (scope = 'friends', limit = 40) => request('get_activity_feed', { scope, limit }),
+  toggleReaction: (event_id, reaction) => request('toggle_reaction', { event_id, reaction }),
+  addComment: (event_id, text) => request('add_comment', { event_id, text }),
+  deleteComment: (event_id, comment_id) => request('delete_comment', { event_id, comment_id }),
+  getNotifications: (limit = 60) => request('get_notifications', { limit }),
+  markNotificationRead: (notif_id) => request('mark_notification_read', { notif_id }),
+  markAllNotificationsRead: () => request('mark_all_notifications_read'),
 
-export async function eliminarSesionOfflineFirst(sessionId) {
-  const auth = getAuth();
-  if (!auth) throw new Error('No hay una sesión de usuario activa.');
+  // --- Etapa 7: Competición ---
+  getRankings: (category = 'xp_global', scope = 'friends') => request('get_rankings', { category, scope }),
+  getChallenges: () => request('get_challenges'),
+  createChallenge: (payload) => request('create_challenge', payload),
+  respondChallenge: (challenge_id, decision) => request('respond_challenge', { challenge_id, decision }),
+  claimChallengeReward: async (challenge_id) => {
+    const res = await request('claim_challenge_reward', { challenge_id });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
+  getSeasonsBundle: (scope = 'friends') => request('get_seasons_bundle', { scope }),
+  claimSeasonMilestone: async (milestone_id) => {
+    const res = await request('claim_season_milestone', { milestone_id });
+    if (res.ok && res.user) saveUserSnapshot(res.user);
+    return res;
+  },
 
-  const targetId = String(sessionId);
+  // --- Etapa 8: Entrenador IA ---
+  getAIOverview: () => request('get_ai_overview'),
+  aiChat: (message, history = []) => request('ai_chat', { message, history }),
+  aiGenerateRoutine: (prefs) => request('ai_generate_routine', prefs),
+  aiGenerateReport: (period = 'weekly') => request('ai_generate_report', { period }),
 
-  await deleteSesionHistorial(targetId);
-  const cache = await getCacheGrupo();
-  cache.historial_reciente = cache.historial_reciente.filter((h) => String(h.session_id) !== targetId);
-  await saveCacheGrupo(cache);
-
-  const pendientes = await getColaPendientes();
-  const enCola = pendientes.find(
-    (q) => q.action === 'guardar_sesion' && q.payload?.sesion?.session_id === targetId
-  );
-
-  if (enCola) {
-    await removeColaItem(enCola.queue_id);
-    return { ok: true, synced: true, pendingCount: await countColaPendientes() };
-  }
-
-  if (isApiConfigured()) {
-    await enqueueAction('eliminar_sesion', {
-      action: 'eliminar_sesion',
-      user_id: auth.user_id,
-      pin: auth.pin,
-      session_id: targetId
-    });
-  }
-
-  const flush = await procesarColaPendientes();
-  return { ok: true, synced: flush.remaining === 0, pendingCount: flush.remaining };
-}
-
-/* ==========================================================================
-   5. PROCESADOR DE COLA Y AUTO-SYNC AL VOLVER INTERNET
-   ========================================================================== */
-
-export async function procesarColaPendientes() {
-  if (isFlushingQueue || !isApiConfigured() || !navigator.onLine) {
-    return { sent: 0, remaining: await countColaPendientes() };
-  }
-
-  isFlushingQueue = true;
-  let sent = 0;
-
-  try {
-    const queue = await getColaPendientes();
-
-    for (const item of queue) {
-      try {
-        const res = await apiPost(item.payload);
-
-        if (res.ok) {
-          await removeColaItem(item.queue_id);
-          sent++;
-
-          if (Array.isArray(res.usuarios) && Array.isArray(res.prs)) {
-            const cache = await getCacheGrupo();
-            await saveCacheGrupo({
-              ...cache,
-              usuarios: res.usuarios,
-              prs: res.prs,
-              lastSync: new Date().toISOString()
-            });
-          }
-        } else {
-          const msg = String(res.error || '');
-
-          if (item.action === 'eliminar_sesion' && msg.includes('no encontrada')) {
-            await removeColaItem(item.queue_id);
-            continue;
-          }
-
-          await updateColaItem({
-            ...item,
-            retries: (item.retries || 0) + 1,
-            last_error: msg || 'Error del servidor'
-          });
-          break;
-        }
-      } catch (networkErr) {
-        await updateColaItem({
-          ...item,
-          retries: (item.retries || 0) + 1,
-          last_error: networkErr.message || 'Sin conexión'
-        });
-        break;
-      }
-    }
-  } finally {
-    isFlushingQueue = false;
-  }
-
-  return { sent, remaining: await countColaPendientes() };
-}
-
-export function initAutoSync(onSyncFinished) {
-  const trigger = async () => {
-    if (!navigator.onLine || !isApiConfigured()) return;
-    const result = await procesarColaPendientes();
-    if (result.sent > 0 && typeof onSyncFinished === 'function') {
-      onSyncFinished(result);
-    }
-  };
-
-  window.addEventListener('online', trigger);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      trigger();
-    }
-  });
-}
-
-/* ==========================================================================
-   6. UTILIDADES INTERNAS (OPTIMISMO Y MODO DEMO LOCAL)
-   ========================================================================== */
-
-async function aplicarSesionOptimistaEnCache(userId, sesion, prsActualizados, perfilActualizado) {
-  const cache = await getCacheGrupo();
-
-  cache.usuarios = cache.usuarios.map((u) => {
-    if (u.user_id !== userId) return u;
-    return {
-      ...u,
-      peso_kg: perfilActualizado.peso_kg !== undefined ? perfilActualizado.peso_kg : u.peso_kg,
-      puntaje_total: perfilActualizado.puntaje_total !== undefined ? perfilActualizado.puntaje_total : u.puntaje_total,
-      rango: perfilActualizado.rango !== undefined ? perfilActualizado.rango : u.rango,
-      racha_semanal: perfilActualizado.racha_semanal !== undefined ? perfilActualizado.racha_semanal : u.racha_semanal,
-      ultimo_entreno: sesion.fecha
-    };
-  });
-
-  if (Array.isArray(prsActualizados) && prsActualizados.length > 0) {
-    const prMap = new Map(cache.prs.map((p) => [`${p.user_id}::${p.ejercicio_id}`, p]));
-
-    prsActualizados.forEach((pr) => {
-      const key = `${userId}::${pr.ejercicio_id}`;
-      const prev = prMap.get(key);
-      const new1RM = Number(pr['1rm_est']) || 0;
-      const prev1RM = prev ? (Number(prev['1rm_est']) || 0) : 0;
-
-      if (!prev || new1RM >= prev1RM || pr.forzar === true) {
-        prMap.set(key, {
-          pr_key: key,
-          user_id: userId,
-          ejercicio_id: pr.ejercicio_id,
-          grupo_muscular: pr.grupo_muscular,
-          mejor_peso: pr.mejor_peso,
-          reps: pr.reps,
-          '1rm_est': new1RM,
-          ratio_bw: pr.ratio_bw,
-          rango_ej: pr.rango_ej,
-          fecha: pr.fecha || sesion.fecha
-        });
-      }
-    });
-
-    cache.prs = Array.from(prMap.values());
-  }
-
-  const resumenFeed = {
-    session_id: sesion.session_id,
-    user_id: userId,
-    fecha: sesion.fecha,
-    rutina: sesion.rutina,
-    duracion_min: sesion.duracion_min,
-    volumen_total: sesion.volumen_total,
-    total_series: sesion.total_series
-  };
-
-  cache.historial_reciente = [
-    resumenFeed,
-    ...cache.historial_reciente.filter((h) => h.session_id !== sesion.session_id)
-  ].slice(0, CONFIG.SYNC_HISTORIAL_LIMIT);
-
-  await saveCacheGrupo(cache);
-}
-
-async function ensureDemoCacheIfEmpty() {
-  const cache = await getCacheGrupo();
-  if (cache.usuarios && cache.usuarios.length > 0) return cache;
-
-  const demo = {
-    usuarios: [
-      { user_id: 'u1', nombre: 'Jugador 1', avatar: '🏋️', sexo: 'M', peso_kg: 80, puntaje_total: 0, rango: 'Hierro I', racha_semanal: 0, ultimo_entreno: '' },
-      { user_id: 'u2', nombre: 'Jugador 2', avatar: '🔥', sexo: 'M', peso_kg: 75, puntaje_total: 0, rango: 'Hierro I', racha_semanal: 0, ultimo_entreno: '' },
-      { user_id: 'u3', nombre: 'Jugador 3', avatar: '⚡', sexo: 'F', peso_kg: 62, puntaje_total: 0, rango: 'Hierro I', racha_semanal: 0, ultimo_entreno: '' }
-    ],
-    prs: [],
-    historial_reciente: [],
-    lastSync: null
-  };
-
-  await saveCacheGrupo(demo);
-  return demo;
-}
+  // --- Etapa 9: Administración ---
+  adminDashboard: () => request('admin_dashboard'),
+  adminListUsers: (query = '', status = 'all') => request('admin_list_users', { query, status }),
+  adminSetUserStatus: (target_user_id, status, reason = '') =>
+    request('admin_set_user_status', { target_user_id, status, reason }),
+  adminAdjustUserRPG: ({ target_user_id, xp_delta = 0, rank_id = '', reason = '' }) =>
+    request('admin_adjust_user_rpg', { target_user_id, xp_delta, rank_id, reason }),
+  adminCreateSeason: (name, weeks = 10) => request('admin_create_season', { name, weeks }),
+  adminCloseSeason: () => request('admin_close_season'),
+  adminDeleteFeedEvent: (event_id) => request('admin_delete_feed_event', { event_id }),
+  adminSuspiciousActivity: () => request('admin_suspicious_activity'),
+  adminAuditLogs: () => request('admin_audit_logs')
+};

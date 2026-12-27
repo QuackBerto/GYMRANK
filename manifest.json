@@ -1,13 +1,13 @@
 {
-  "name": "GymRank — Entrenamiento y Rangos",
-  "short_name": "GymRank",
-  "description": "Tracker de gimnasio offline-first con rangos de fuerza para tu grupo.",
+  "name": "Gym RPG — Plataforma de Entrenamiento Gamificada",
+  "short_name": "Gym RPG",
+  "description": "Entrenamiento de fuerza, progresión RPG, rachas semanales y comunidad deportiva.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0b0f19",
-  "theme_color": "#0b0f19",
+  "orientation": "any",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
   "lang": "es-MX",
   "icons": [
     {
