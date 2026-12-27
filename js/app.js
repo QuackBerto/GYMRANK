@@ -7,7 +7,7 @@
 import { AVATAR_OPTIONS, getRankMeta } from './config.js';
 import { renderRankBadgeHTML } from './art.js';
 import { api, getToken, clearToken, getUserSnapshot, setOnUnauthorized } from './api.js';
-import { WEEKDAYS, getExerciseById } from './exercises.js';
+import { WEEKDAYS, getExerciseById, setCustomExercises } from './exercises.js';
 import { openGymDB, getGymCache, saveGymCache, countPendingWorkouts } from './storage.js';
 import {
   initGymModule,
@@ -132,6 +132,7 @@ async function init() {
     refreshPendingCount,
     onUserUpdated: (updatedUser) => {
       state.user = updatedUser;
+      setCustomExercises(updatedUser?.profile_config?.custom_exercises || []);
       updateShellChrome();
     },
     onRPGEvent: (rpgSummary) => {
@@ -286,6 +287,7 @@ function clearAllSessionState() {
   resetCoachState();
   resetAdminState();
 
+  setCustomExercises([]);
   state.user = null;
   state.session = null;
   state.routines = [];
@@ -480,6 +482,7 @@ async function enterApp() {
   document.getElementById('app-layout')?.classList.remove('hidden');
 
   if (state.user) {
+    setCustomExercises(state.user.profile_config?.custom_exercises || []);
     const cached = await getGymCache(state.user.user_id);
     state.routines = cached.routines || [];
     state.workouts = cached.workouts || [];

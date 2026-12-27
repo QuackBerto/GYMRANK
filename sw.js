@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymrpg-v3.3.0-heatmap-discos';
+const CACHE_NAME = 'gymrpg-v3.3.1-completo';
 
 const APP_SHELL = [
   './',
