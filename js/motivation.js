@@ -9,6 +9,7 @@
  */
 
 import { api } from './api.js';
+import { renderPetSpriteSVG, getPetStageTitle } from './art.js';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -156,14 +157,14 @@ export function buildMissionsWidgetHTML(motivation) {
 export function buildPetHomeCardHTML(motivation, user) {
   const pet = motivation?.pet;
   if (!pet) {
-    const p = user?.pet || { name: 'Spark', stage: 1 };
+    const p = user?.pet || { species: 'titan_dragon', name: 'Drako', stage: 1, skin: 'default' };
     return `
       <div class="card stack-sm">
-        <span class="section-heading">🐣 Compañero RPG</span>
+        <span class="section-heading">Compañero RPG</span>
         <div class="row-center">
-          <div class="pet-avatar-sm">🥚</div>
+          <div class="pet-stage-box pet-stage-sm">${renderPetSpriteSVG(p.species, p.stage, p.skin, 54)}</div>
           <div>
-            <div class="font-bold text-sm">${escapeHtml(p.name || 'Spark')} · Fase ${p.stage || 1}</div>
+            <div class="font-bold text-sm">${escapeHtml(p.name || 'Drako')} · ${escapeHtml(getPetStageTitle(p.species, p.stage))}</div>
             <div class="text-xs muted">Cargando estado evolutivo...</div>
           </div>
         </div>
@@ -179,9 +180,8 @@ export function buildPetHomeCardHTML(motivation, user) {
       </div>
 
       <div class="row-center" style="gap:12px;">
-        <div class="pet-avatar-md">
-          <span>${pet.avatar_icon}</span>
-          ${pet.skin !== 'default' ? `<span class="pet-skin-badge">${pet.skin_icon}</span>` : ''}
+        <div class="pet-stage-box pet-stage-md">
+          ${renderPetSpriteSVG(pet.species, pet.stage, pet.skin, 72)}
         </div>
         <div class="flex-1" style="min-width:0;">
           <div class="font-bold">${escapeHtml(pet.name)} <span class="text-xs muted">· ${escapeHtml(pet.species_name)}</span></div>
@@ -327,13 +327,15 @@ export function buildPetProfilePanel(state) {
   const speciesHTML = (pet.species_catalog || []).map((sp) => {
     const unlocked = (pet.unlocked_species || []).includes(sp.id);
     const active = pet.species === sp.id;
-    const icon = sp.icon_stages[Math.min((pet.stage || 1) - 1, sp.icon_stages.length - 1)];
+    const previewStage = pet.stage || 1;
+    const stageLabel = getPetStageTitle(sp.id, previewStage);
     return `
       <button type="button" class="pet-choice-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}"
         data-pet-species="${sp.id}" ${unlocked ? '' : 'disabled'}>
-        <div style="font-size:28px;">${icon}</div>
-        <div class="font-bold text-sm" style="margin-top:4px;">${escapeHtml(sp.name)}</div>
-        <div class="text-xs muted">${unlocked ? (active ? '✓ Activo' : 'Disponible') : `🔒 ${escapeHtml(sp.req_label)}`}</div>
+        <div class="pet-choice-svg">${renderPetSpriteSVG(sp.id, previewStage, active ? pet.skin : 'default', 58)}</div>
+        <div class="font-bold text-xs" style="margin-top:4px;">${escapeHtml(sp.name)}</div>
+        <div class="text-xs muted" style="font-size:10.5px;">${escapeHtml(stageLabel)}</div>
+        <div class="text-xs" style="margin-top:3px;color:${active ? '#d8b4fe' : 'var(--text-muted)'};">${unlocked ? (active ? '✓ Activo' : 'Elegir senda') : `🔒 ${escapeHtml(sp.req_label)}`}</div>
       </button>
     `;
   }).join('');
@@ -351,12 +353,34 @@ export function buildPetProfilePanel(state) {
     `;
   }).join('');
 
+  const thresholds = pet.stage_thresholds || [
+    { stage: 1, min_score: 0 },
+    { stage: 2, min_score: 15 },
+    { stage: 3, min_score: 45 },
+    { stage: 4, min_score: 100 },
+    { stage: 5, min_score: 200 }
+  ];
+
+  const evoTrackHTML = thresholds.map((t) => {
+    const reached = (pet.stage || 1) >= t.stage;
+    const isCurrent = (pet.stage || 1) === t.stage;
+    const title = getPetStageTitle(pet.species, t.stage);
+    return `
+      <div class="evo-node ${reached ? 'reached' : 'locked'} ${isCurrent ? 'current' : ''}">
+        <div class="evo-sprite-wrap ${reached ? '' : 'silhouette'}">
+          ${renderPetSpriteSVG(pet.species, t.stage, reached ? pet.skin : 'default', 56)}
+        </div>
+        <div class="font-bold text-xs" style="margin-top:4px;">F${t.stage} · ${escapeHtml(title)}</div>
+        <div class="text-xs muted" style="font-size:10px;">${reached ? (isCurrent ? 'Actual' : 'Alcanzada') : `${t.min_score} pts`}</div>
+      </div>
+    `;
+  }).join('');
+
   return `
     <div class="stack-md">
       <div class="card-hero stack-md" style="text-align:center;">
-        <div class="pet-avatar-lg">
-          <span>${pet.avatar_icon}</span>
-          ${pet.skin !== 'default' ? `<span class="pet-skin-badge">${pet.skin_icon}</span>` : ''}
+        <div class="pet-stage-box pet-stage-lg">
+          ${renderPetSpriteSVG(pet.species, pet.stage, pet.skin, 118)}
         </div>
         <div>
           <span class="eyebrow">${escapeHtml(pet.stage_name)}</span>
@@ -364,10 +388,10 @@ export function buildPetProfilePanel(state) {
           <p class="text-sm muted" style="margin-top:4px;">${escapeHtml(pet.mood_text)}</p>
         </div>
 
-        <div style="max-width:420px;margin:0 auto;width:100%;">
+        <div style="max-width:440px;margin:0 auto;width:100%;">
           <div class="row-between text-xs muted" style="margin-bottom:5px;">
             <span>Poder evolutivo: <strong>${pet.score} pts</strong></span>
-            <span>${pet.next_stage_name ? `Faltan ${pet.points_to_next} pts para ${escapeHtml(pet.next_stage_name)}` : 'Fase máxima'}</span>
+            <span>${pet.next_stage_name ? `Faltan ${pet.points_to_next} pts para ${escapeHtml(pet.next_stage_name)}` : 'Evolución máxima'}</span>
           </div>
           <div class="progress-track">
             <div class="progress-fill" style="width:${pet.progress_pct}%;background:#c084fc;"></div>
@@ -376,6 +400,14 @@ export function buildPetProfilePanel(state) {
             Evoluciona permanentemente con tu XP, sesiones, logros y mejor racha. Nunca pierde progreso por descansar.
           </p>
         </div>
+      </div>
+
+      <div class="card stack-sm">
+        <div class="row-between">
+          <span class="section-heading">Línea evolutiva (${escapeHtml(pet.species_name)})</span>
+          <span class="text-xs muted">Fase ${pet.stage || 1} / 5</span>
+        </div>
+        <div class="evo-track">${evoTrackHTML}</div>
       </div>
 
       <form id="form-pet-name" class="card stack-sm">

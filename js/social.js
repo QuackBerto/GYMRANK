@@ -9,6 +9,7 @@
  */
 
 import { getRankMeta } from './config.js';
+import { renderRankEmblemSVG, renderRankBadgeHTML } from './art.js';
 import { getExerciseById, getMuscleGroupMeta } from './exercises.js';
 import { ACHIEVEMENT_MAP } from './rpg.js';
 import { api } from './api.js';
@@ -309,7 +310,7 @@ function buildFeedCardHTML(ev) {
           <div style="min-width:0;">
             <div class="row-center" style="gap:6px;flex-wrap:wrap;">
               <strong class="text-sm">${escapeHtml(author.display_name)}</strong>
-              <span class="rank-badge" style="color:${rank.color};font-size:10.5px;padding:2px 7px;">${rank.icon} ${escapeHtml(rank.name)}</span>
+              ${renderRankBadgeHTML(rank, { size: 16 })}
             </div>
             <div class="text-xs muted">@${escapeHtml(author.username)} · ${formatRelativeTime(ev.created_at)}</div>
           </div>
@@ -437,7 +438,7 @@ function buildFriendsTabHTML() {
                   <div class="avatar-chip">${escapeHtml(u.avatar || '⚔️')}</div>
                   <div style="min-width:0;">
                     <div class="font-bold text-sm">${escapeHtml(u.display_name)}</div>
-                    <div class="text-xs muted">@${escapeHtml(u.username)} · ${rank.icon} ${escapeHtml(rank.name)} Nv.${u.level}</div>
+                    <div class="text-xs muted">@${escapeHtml(u.username)} · <span class="rank-inline">${renderRankEmblemSVG(rank.id, 15)} ${escapeHtml(rank.name)}</span> Nv.${u.level}</div>
                   </div>
                 </button>
                 <div style="flex-shrink:0;">${actionBtn}</div>
@@ -481,7 +482,7 @@ function buildFriendsTabHTML() {
               <div class="avatar-chip">${escapeHtml(u.avatar || '⚔️')}</div>
               <div style="min-width:0;">
                 <div class="font-bold text-sm">${escapeHtml(u.display_name)}</div>
-                <div class="text-xs muted">@${escapeHtml(u.username)} · ${rank.icon} ${escapeHtml(rank.name)} Nv.${u.level}</div>
+                <div class="text-xs muted">@${escapeHtml(u.username)} · <span class="rank-inline">${renderRankEmblemSVG(rank.id, 15)} ${escapeHtml(rank.name)}</span> Nv.${u.level}</div>
               </div>
             </button>
             <div class="row-center" style="gap:6px;flex-shrink:0;">
@@ -743,7 +744,7 @@ export async function openPublicProfileModal(targetUserId) {
           <div>
             <span class="eyebrow">${escapeHtml(p.title_active || 'Principiante')}</span>
             <h3 style="font-size:19px;font-weight:900;">${escapeHtml(p.display_name)}</h3>
-            <span class="rank-badge" style="color:${rank.color};margin-top:4px;">${rank.icon} ${escapeHtml(rank.name)} · Nv. ${p.level}</span>
+            <div style="margin-top:5px;">${renderRankBadgeHTML(rank, { size: 22, extraText: `Nv. ${p.level}` })}</div>
           </div>
         </div>
         <div class="row-center" style="flex-wrap:wrap;gap:8px;margin-top:8px;">

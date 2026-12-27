@@ -5,6 +5,7 @@
  */
 
 import { getRankMeta } from './config.js';
+import { renderRankEmblemSVG } from './art.js';
 import { api } from './api.js';
 import { openPublicProfileModal } from './social.js';
 
@@ -189,7 +190,7 @@ function buildRankingsTabHTML() {
               ${item.is_me ? '<span class="text-xs" style="color:var(--accent);font-weight:700;">(Tú)</span>' : ''}
             </div>
             <div class="text-xs muted">
-              <span style="color:${rank.color};font-weight:700;">${rank.icon} ${escapeHtml(rank.name)}</span> · Nv.${item.level} · @${escapeHtml(item.username)}
+              <span class="rank-inline" style="color:${rank.color};font-weight:700;">${renderRankEmblemSVG(rank.id, 16)} ${escapeHtml(rank.name)}</span> · Nv.${item.level} · @${escapeHtml(item.username)}
             </div>
           </div>
         </div>
@@ -222,7 +223,7 @@ function buildPodiumHTML(top3) {
             <div style="font-size:20px;">${medal}</div>
             <div class="avatar-chip" style="margin:6px auto;">${escapeHtml(u.avatar || '⚔️')}</div>
             <div class="font-bold text-xs" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escapeHtml(u.display_name)}</div>
-            <div class="text-xs" style="color:${rank.color};font-weight:700;margin-top:2px;">${rank.icon} ${escapeHtml(rank.name)}</div>
+            <div class="text-xs rank-inline" style="color:${rank.color};font-weight:700;margin-top:3px;justify-content:center;">${renderRankEmblemSVG(rank.id, 18)} ${escapeHtml(rank.name)}</div>
             <div class="font-bold text-sm" style="margin-top:4px;">${u.score.toLocaleString('es-MX')}</div>
             <div class="text-xs muted" style="font-size:10.5px;">${escapeHtml(u.unit)}</div>
           </button>
@@ -406,7 +407,7 @@ function buildSeasonsTabHTML() {
           <div class="avatar-chip">${escapeHtml(item.avatar || '⚔️')}</div>
           <div style="min-width:0;">
             <div class="font-bold text-sm">${escapeHtml(item.display_name)} ${item.is_me ? '<span class="text-xs" style="color:var(--accent);">(Tú)</span>' : ''}</div>
-            <div class="text-xs muted">${rank.icon} ${escapeHtml(rank.name)} · Nv.${item.level}</div>
+            <div class="text-xs muted rank-inline">${renderRankEmblemSVG(rank.id, 15)} ${escapeHtml(rank.name)} · Nv.${item.level}</div>
           </div>
         </div>
         <div style="text-align:right;">

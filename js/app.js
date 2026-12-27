@@ -5,6 +5,7 @@
  */
 
 import { AVATAR_OPTIONS, getRankMeta } from './config.js';
+import { renderRankBadgeHTML } from './art.js';
 import { api, getToken, clearToken, getUserSnapshot, setOnUnauthorized } from './api.js';
 import { WEEKDAYS, getExerciseById } from './exercises.js';
 import { openGymDB, getGymCache, saveGymCache, countPendingWorkouts } from './storage.js';
@@ -671,7 +672,7 @@ function updateShellChrome() {
         </div>
       </div>
       <div class="row-between" style="margin-top:10px;">
-        <span class="rank-badge" style="color:${rank.color};">${rank.icon} ${escapeHtml(rank.name)}</span>
+        ${renderRankBadgeHTML(rank, { size: 20 })}
         <span class="text-xs font-bold">Nv. ${u.level}</span>
       </div>
     `;
@@ -857,9 +858,7 @@ function renderHomeView() {
             <p class="text-xs muted">@${escapeHtml(u.username)} · Miembro desde ${formatShortDate(u.created_at)}</p>
           </div>
         </div>
-        <span class="rank-badge" style="color:${rank.color};font-size:13.5px;padding:6px 13px;">
-          ${rank.icon} ${escapeHtml(rank.name)} · Nv. ${lvInfo.level}
-        </span>
+        ${renderRankBadgeHTML(rank, { size: 28, extraText: `Nv. ${lvInfo.level}`, large: true })}
       </div>
 
       <div>

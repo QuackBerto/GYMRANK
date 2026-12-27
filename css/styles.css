@@ -1894,3 +1894,134 @@ input, select, textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   14. v3.1 — EMBLEMAS ESTILO LOL Y COMPAÑEROS RPG EVOLUTIVOS (SVG)
+   ========================================================================== */
+
+.rank-emblem-svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rank-badge-lg {
+  font-size: 13.5px;
+  padding: 5px 13px 5px 8px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(9, 13, 22, 0.5));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.rank-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rank-tier-emblem {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+
+.rank-tier-leyenda,
+.rank-tier-elite,
+.rank-tier-maestro {
+  animation: crestPulse 3s ease-in-out infinite;
+}
+
+@keyframes crestPulse {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-1.5px) scale(1.03); }
+}
+
+.celebration-emblem {
+  width: 92px;
+  height: 92px;
+  border-radius: 24px;
+}
+
+/* Compañero RPG ilustrado + línea evolutiva */
+.pet-stage-box {
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 35%, rgba(192, 132, 252, 0.22), rgba(15, 22, 36, 0.92));
+  border: 1px solid rgba(192, 132, 252, 0.42);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.pet-stage-sm { width: 58px; height: 58px; }
+.pet-stage-md { width: 76px; height: 76px; }
+.pet-stage-lg {
+  width: 128px;
+  height: 128px;
+  margin: 0 auto;
+  border-radius: 28px;
+  box-shadow: 0 0 28px rgba(192, 132, 252, 0.25);
+}
+
+.pet-sprite-svg {
+  display: block;
+  animation: petFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes petFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.evo-track {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 680px) {
+  .evo-track {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.evo-node {
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  background: rgba(9, 13, 22, 0.6);
+  border: 1px solid var(--border);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.evo-node.current {
+  border-color: rgba(192, 132, 252, 0.7);
+  background: rgba(192, 132, 252, 0.14);
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.2);
+}
+
+.evo-node.locked {
+  opacity: 0.65;
+}
+
+.evo-sprite-wrap {
+  display: grid;
+  place-items: center;
+}
+
+.evo-sprite-wrap.silhouette .pet-sprite-svg {
+  filter: brightness(0.18) contrast(1.4) drop-shadow(0 0 4px rgba(148, 163, 184, 0.35));
+  animation: none;
+}
+
+.pet-choice-svg {
+  display: grid;
+  place-items: center;
+}

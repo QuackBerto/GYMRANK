@@ -5,6 +5,7 @@
  */
 
 import { api } from './api.js';
+import { renderRankEmblemSVG, renderRankBadgeHTML } from './art.js';
 
 export const RPG_RANKS_CATALOG = [
   { id: 'cobre',    name: 'Cobre',    min_xp: 0,     min_workouts: 0,   min_level: 1,  color: '#b87333', icon: '🛡️' },
@@ -120,7 +121,7 @@ export function buildRPGProfilePanel(state) {
     ? `
       <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
         <div class="row-between">
-          <span class="text-xs muted">Próximo rango: <strong style="color:${rankProg.next.color};">${rankProg.next.icon} ${escapeHtml(rankProg.next.name)}</strong></span>
+          <span class="text-xs muted row-center" style="gap:5px;">Próximo rango: ${renderRankEmblemSVG(rankProg.next.id, 18)} <strong style="color:${rankProg.next.color};">${escapeHtml(rankProg.next.name)}</strong></span>
           <span class="text-xs font-bold">${rankProg.progress_pct}%</span>
         </div>
         <div class="progress-track">
@@ -150,7 +151,7 @@ export function buildRPGProfilePanel(state) {
     const unlockedDate = rankHistoryMap[r.id];
     return `
       <div class="rank-tier-card ${unlocked ? 'unlocked' : 'locked'} ${isCurrent ? 'current' : ''}" style="--tier-color:${r.color};">
-        <div style="font-size:22px;">${r.icon}</div>
+        <div class="rank-tier-emblem">${renderRankEmblemSVG(r.id, isCurrent ? 44 : 36, { glow: isCurrent })}</div>
         <div class="font-bold text-xs" style="color:${unlocked ? r.color : 'var(--text-muted)'};">${escapeHtml(r.name)}</div>
         <div class="text-xs muted" style="font-size:10.5px;">
           ${unlocked
@@ -251,9 +252,7 @@ export function buildRPGProfilePanel(state) {
               <span class="text-xs muted">Nivel ${levelInfo.level} · ${levelInfo.total_xp.toLocaleString('es-MX')} XP acumulados</span>
             </div>
           </div>
-          <span class="rank-badge" style="color:${rankProg.current.color};font-size:14px;padding:6px 13px;">
-            ${rankProg.current.icon} ${escapeHtml(rankProg.current.name)}
-          </span>
+          ${renderRankBadgeHTML(rankProg.current, { size: 28, large: true })}
         </div>
 
         <div>
@@ -397,9 +396,9 @@ export function showRPGCelebrationIfNeeded(rpgSummary) {
   const newRank = rpgSummary.new_rank || getRankCatalogMeta('cobre');
   const accent = rpgSummary.ranked_up ? newRank.color : (rpgSummary.streak_completed_now ? '#f97316' : '#38bdf8');
 
-  const heroIcon = rpgSummary.ranked_up
-    ? newRank.icon
-    : (rpgSummary.streak_completed_now ? '🔥' : (rpgSummary.pet_evolved ? '✨' : (rpgSummary.leveled_up ? '⚡' : '🎖️')));
+  const heroVisual = rpgSummary.ranked_up
+    ? renderRankEmblemSVG(newRank.id, 80, { glow: true })
+    : (rpgSummary.streak_completed_now ? '🔥' : (rpgSummary.pet_evolved ? '🐉' : (rpgSummary.leveled_up ? '⚡' : '🎖️')));
 
   const heroTitle = rpgSummary.ranked_up
     ? `¡Ascendiste a ${newRank.name}!`
@@ -435,7 +434,7 @@ export function showRPGCelebrationIfNeeded(rpgSummary) {
 
   content.innerHTML = `
     <div class="celebration-aura" style="--cel-color:${accent};">
-      <div class="celebration-emblem">${heroIcon}</div>
+      <div class="celebration-emblem">${heroVisual}</div>
     </div>
     <span class="eyebrow" style="color:${accent};margin-top:10px;">PROGRESIÓN RPG</span>
     <h2 style="font-size:23px;font-weight:900;margin-top:4px;">${escapeHtml(heroTitle)}</h2>

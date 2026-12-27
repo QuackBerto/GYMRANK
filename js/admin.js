@@ -6,6 +6,7 @@
  */
 
 import { RPG_RANKS, getRankMeta } from './config.js';
+import { renderRankBadgeHTML } from './art.js';
 import { api } from './api.js';
 
 let cbs = {};
@@ -230,7 +231,7 @@ function buildUsersTabHTML() {
                     </div>
                   </div>
                   <div style="text-align:right;">
-                    <span class="rank-badge" style="color:${rank.color};font-size:11.5px;">${rank.icon} ${escapeHtml(rank.name)} · Nv.${u.level}</span>
+                    ${renderRankBadgeHTML(rank, { size: 18, extraText: `Nv.${u.level}` })}
                     <div class="text-xs muted" style="margin-top:4px;">${u.xp_total.toLocaleString('es-MX')} XP · ${u.workouts_count} entrenos · 🔥${u.streak_current}</div>
                   </div>
                 </div>

@@ -17,9 +17,12 @@ const ui = {
   chatMessages: [
     {
       role: 'assistant',
+      greeting: true,
       text: 'Hola, soy tu Entrenador Inteligente. Reviso tus sesiones, PRs, racha y volumen real. Pregúntame cómo romper un estancamiento, ajustar tu rutina o revisar tu progreso.'
     }
   ],
+  lastModelUsed: null,
+  lastAIError: null,
   sendingChat: false,
 
   generatingRoutine: false,
@@ -39,9 +42,12 @@ export function resetCoachState() {
   ui.overview = null;
   ui.routineDraft = null;
   ui.reportData = null;
+  ui.lastModelUsed = null;
+  ui.lastAIError = null;
   ui.chatMessages = [
     {
       role: 'assistant',
+      greeting: true,
       text: 'Hola, soy tu Entrenador Inteligente. Reviso tus sesiones, PRs, racha y volumen real. Pregúntame cómo romper un estancamiento, ajustar tu rutina o revisar tu progreso.'
     }
   ];
@@ -230,8 +236,15 @@ function buildChatHTML() {
     </div>
   `).join('');
 
+  const modelPill = ui.lastModelUsed
+    ? (ui.lastModelUsed === 'local_coach'
+        ? `<span class="tag-pill sev-media">📐 Modo local${ui.lastAIError ? ` (${escapeHtml(ui.lastAIError.slice(0, 60))})` : ''}</span>`
+        : `<span class="tag-pill tag-pill-success">✨ Modelo: ${escapeHtml(ui.lastModelUsed)}</span>`)
+    : `<span class="tag-pill">⚡ Auto: Gemini Lite (baja saturación)</span>`;
+
   return `
     <div class="stack-sm" style="height:100%;">
+      <div class="row-between">${modelPill}</div>
       <div id="coach-chat-log" class="coach-chat-log">
         ${msgsHTML}
         ${ui.sendingChat ? `<div class="chat-msg is-assistant"><div class="chat-bubble muted">Analizando tus datos...</div></div>` : ''}
@@ -370,7 +383,7 @@ function buildReportsHTML() {
       <div class="card stack-sm" style="padding:14px;">
         <div class="row-between">
           <span class="section-heading">${ui.reportData.period === 'monthly' ? 'Informe mensual (30 días)' : 'Informe semanal (7 días)'}</span>
-          <span class="tag-pill">${ui.reportData.source === 'gemini' ? '✨ Gemini' : '📐 Local'}</span>
+          <span class="tag-pill">${ui.reportData.source === 'gemini' ? `✨ ${escapeHtml(ui.reportData.model_used || 'Gemini')}` : '📐 Local'}</span>
         </div>
         <div class="grid-4">
           <div class="attr-box" style="padding:8px;"><span class="text-xs muted">Sesiones</span><strong>${m.sessions || 0}</strong></div>
@@ -470,8 +483,10 @@ function bindCoachModalEvents() {
 
       if (res.ok && res.routine_draft) {
         ui.routineDraft = res.routine_draft;
+        ui.lastModelUsed = res.model_used || res.source;
+        ui.lastAIError = res.ai_error || null;
         if (ui.overview && res.quota) ui.overview.quota = res.quota;
-        cbs.showToast('Borrador de rutina generado.', 'success');
+        cbs.showToast(`Rutina generada (${res.model_used || res.source}).`, 'success');
       } else {
         cbs.showToast(res.error || 'No se pudo generar la rutina.', 'error');
       }
@@ -482,7 +497,8 @@ function bindCoachModalEvents() {
 
 async function sendChatMessage(text) {
   if (ui.sendingChat) return;
-  const historySnapshot = ui.chatMessages.slice(-6);
+  // Excluir el saludo inicial del asistente para cumplir la alternancia estricta user/model
+  const historySnapshot = ui.chatMessages.filter((m) => !m.greeting).slice(-6);
   ui.chatMessages.push({ role: 'user', text });
   ui.sendingChat = true;
   renderCoachModal();
@@ -491,9 +507,12 @@ async function sendChatMessage(text) {
   ui.sendingChat = false;
 
   if (res.ok) {
-    ui.chatMessages.push({ role: 'assistant', text: res.reply });
+    ui.lastModelUsed = res.model_used || (res.source === 'gemini' ? 'gemini' : 'local_coach');
+    ui.lastAIError = res.ai_error || null;
+    ui.chatMessages.push({ role: 'assistant', text: res.reply, meta: res.model_used || res.source });
     if (ui.overview && res.quota) ui.overview.quota = res.quota;
   } else {
+    ui.lastAIError = res.error || 'Error de conexión';
     ui.chatMessages.push({ role: 'assistant', text: res.error || 'No pude responder en este momento.' });
   }
   renderCoachModal();

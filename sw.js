@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymrpg-v3.0.0-final';
+const CACHE_NAME = 'gymrpg-v3.1.0-visual-ia';
 
 const APP_SHELL = [
   './',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './manifest.json',
   './css/styles.css',
   './js/config.js',
+  './js/art.js',
   './js/api.js',
   './js/exercises.js',
   './js/storage.js',
