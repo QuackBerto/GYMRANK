@@ -3,7 +3,7 @@ export const CONFIG = {
   APP_VERSION: '3.0.0-final',
 
   // Endpoint de Google Apps Script publicado
-  API_URL: 'https://script.google.com/macros/s/AKfycbyV1_JYAFoN5EsI_hi2snbkdJZOvd_p1HmA0HFTAn2Awz1_4dk9B7aF0iBX205KVbp-4A/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycby3gg74-z6JQpoYGmqmC3mJUgrWAME8AqB8bgI9-Q69-KWeJewEL3GRvSSfdDWDE3kr8w/exec',
 
   // Claves de sesión cliente (el token se valida siempre en backend contra su hash)
   TOKEN_STORAGE_KEY: 'gymrpg_session_token_v2',
