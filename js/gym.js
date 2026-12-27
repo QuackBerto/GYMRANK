@@ -10,12 +10,18 @@
 
 import {
   MUSCLE_GROUPS,
+  EQUIPMENT_TYPES,
   WEEKDAYS,
-  EXERCISE_LIBRARY,
   STARTER_TEMPLATES,
+  getAllExercises,
+  getCustomExercises,
+  setCustomExercises,
   getExerciseById,
-  getMuscleGroupMeta
+  getMuscleGroupMeta,
+  getEquipmentMeta,
+  matchesExerciseQuery
 } from './exercises.js';
+import { renderExerciseMuscleMapSVG } from './art.js';
 import {
   getActiveWorkout,
   saveActiveWorkout,
@@ -40,8 +46,10 @@ let activeSession = null;
 const ui = {
   subtab: 'train',
   libGroup: 'todos',
+  libEquip: 'todos',
   libSearch: '',
   pickerGroup: 'todos',
+  pickerEquip: 'todos',
   pickerSearch: '',
   pickerOnSelect: null,
   editingRoutine: null
@@ -227,7 +235,7 @@ export function renderGymView() {
         📋 Rutinas
       </button>
       <button type="button" class="subtab-btn ${ui.subtab === 'library' ? 'active' : ''}" data-gym-subtab="library">
-        📚 Biblioteca (${EXERCISE_LIBRARY.length})
+        📚 Biblioteca (${getAllExercises().length})
       </button>
     </div>
   `;
@@ -401,6 +409,9 @@ function buildLiveWorkoutHTML() {
               </div>
 
               <div class="row-center" style="gap:6px;flex-shrink:0;">
+                ${['barra', 'smith', 'maquina'].includes(bloque.type)
+                  ? `<button type="button" class="icon-btn" data-gym-act="open-plates" data-ex="${exIdx}" title="Calculadora de discos">💿</button>`
+                  : ''}
                 <button type="button" class="icon-btn" data-gym-act="view-exercise" data-ex-id="${escapeAttr(bloque.exercise_id)}" title="Instrucciones e historial">ⓘ</button>
                 <button type="button" class="icon-btn" data-gym-act="toggle-ex-notes" data-ex="${exIdx}" title="Observaciones">📝</button>
                 <button type="button" class="icon-btn" data-gym-act="remove-ex" data-ex="${exIdx}" title="Quitar ejercicio">✕</button>
@@ -458,7 +469,10 @@ function buildLiveWorkoutHTML() {
           <span>✓ <strong id="live-wk-sets">${stats.totalSets}</strong> series</span>
           <span>📦 <strong id="live-wk-vol">${Math.round(stats.totalVolume).toLocaleString('es-MX')} kg</strong></span>
         </div>
-        <button type="button" class="btn-ghost btn-sm" style="padding:4px 8px;" data-gym-act="manual-rest">⏱ Descanso</button>
+        <div class="row-center" style="gap:6px;">
+          <button type="button" class="btn-ghost btn-sm" style="padding:4px 8px;" data-gym-act="open-plates">💿 Discos</button>
+          <button type="button" class="btn-ghost btn-sm" style="padding:4px 8px;" data-gym-act="manual-rest">⏱ Descanso</button>
+        </div>
       </div>
     </div>
 
@@ -572,15 +586,12 @@ function renderRoutineCardHTML(r, { compact = false } = {}) {
 }
 
 function buildLibraryTabHTML() {
-  const search = ui.libSearch.trim().toLowerCase();
-  const filtered = EXERCISE_LIBRARY.filter((ex) => {
+  const all = getAllExercises();
+  const filtered = all.filter((ex) => {
     const matchGroup = ui.libGroup === 'todos' || ex.group === ui.libGroup;
-    const matchText = !search
-      || ex.name.toLowerCase().includes(search)
-      || ex.description.toLowerCase().includes(search)
-      || ex.primary.some((m) => m.toLowerCase().includes(search))
-      || ex.equipment.toLowerCase().includes(search);
-    return matchGroup && matchText;
+    const matchEquip = ui.libEquip === 'todos'
+      || (ui.libEquip === 'propios' ? Boolean(ex.isCustom) : ex.type === ui.libEquip);
+    return matchGroup && matchEquip && matchesExerciseQuery(ex, ui.libSearch);
   });
 
   const chipsHTML = [
@@ -592,30 +603,59 @@ function buildLibraryTabHTML() {
     </button>
   `).join('');
 
+  const customCount = getCustomExercises().length;
+  const equipChipsHTML = [
+    { id: 'todos', name: 'Todo equipo', icon: '🧰' },
+    ...EQUIPMENT_TYPES,
+    { id: 'propios', name: `Propios (${customCount})`, icon: '⭐' }
+  ].map((eq) => `
+    <button type="button" class="equip-chip ${ui.libEquip === eq.id ? 'active' : ''}" data-lib-equip="${eq.id}">
+      ${eq.icon} ${escapeHtml(eq.name)}
+    </button>
+  `).join('');
+
   const listHTML = filtered.length
     ? filtered.map((ex) => {
         const g = getMuscleGroupMeta(ex.group);
+        const eq = getEquipmentMeta(ex.type);
+        const diffLabel = ex.difficulty === 'avanzado' ? 'Avanzado' : (ex.difficulty === 'intermedio' ? 'Intermedio' : 'Principiante');
         return `
-          <button type="button" class="card library-item" data-gym-act="view-exercise" data-ex-id="${ex.id}" style="text-align:left;">
-            <div class="row-between">
-              <strong class="text-sm">${escapeHtml(ex.name)}</strong>
-              <span class="tag-pill">${g.icon} ${escapeHtml(g.name)}</span>
+          <button type="button" class="card library-item" data-gym-act="view-exercise" data-ex-id="${escapeAttr(ex.id)}" style="text-align:left;">
+            <div class="row-between" style="align-items:flex-start;gap:8px;">
+              <strong class="text-sm">${ex.isCustom ? '⭐ ' : ''}${escapeHtml(ex.name)}</strong>
+              <span class="tag-pill" style="flex-shrink:0;">${g.icon} ${escapeHtml(g.name)}</span>
             </div>
-            <p class="text-xs muted" style="margin-top:6px;">${escapeHtml(ex.description)}</p>
-            <div class="text-xs" style="color:var(--accent);margin-top:8px;">
-              🎯 ${escapeHtml(ex.primary.join(', '))} · 🧰 ${escapeHtml(ex.equipment)}
+            <p class="text-xs muted" style="margin-top:5px;">${escapeHtml(ex.description)}</p>
+            <div class="row-center" style="flex-wrap:wrap;gap:6px;margin-top:8px;">
+              <span class="ex-meta-pill">${eq.icon} ${escapeHtml(eq.name)}</span>
+              ${ex.category ? `<span class="ex-meta-pill">${ex.category === 'compuesto' ? '⚡ Compuesto' : (ex.category === 'cardio' ? '🫀 Cardio' : '🎯 Aislamiento')}</span>` : ''}
+              <span class="ex-meta-pill diff-${escapeAttr(ex.difficulty || 'intermedio')}">${diffLabel}</span>
+              ${ex.unilateral ? '<span class="ex-meta-pill">1 lado</span>' : ''}
+            </div>
+            <div class="text-xs" style="color:var(--accent);margin-top:7px;">
+              🎯 ${escapeHtml(ex.primary.join(', '))}
             </div>
           </button>
         `;
       }).join('')
-    : `<div class="stage-notice"><p class="text-sm muted">No se encontraron ejercicios con ese filtro.</p></div>`;
+    : `
+      <div class="stage-notice" style="grid-column:1 / -1;">
+        <p class="text-sm muted">No se encontraron ejercicios con ese filtro.</p>
+        <button type="button" class="btn-secondary btn-sm" data-gym-act="open-custom-ex">+ Crear ejercicio personalizado</button>
+      </div>
+    `;
 
   return `
     <div class="stack-sm">
+      <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+        <span class="text-xs muted">Mostrando <strong>${filtered.length}</strong> de ${all.length} ejercicios</span>
+        <button type="button" class="btn-primary btn-sm" data-gym-act="open-custom-ex">+ Crear ejercicio</button>
+      </div>
       <input type="search" id="library-search-input" class="input-field"
-        placeholder="Buscar por nombre, músculo o material (ej. mancuernas, glúteo, polea)..."
+        placeholder="Buscar en español o inglés (ej. búlgara, polea, lat pulldown, lagartijas)..."
         value="${escapeAttr(ui.libSearch)}" />
       <div class="subtabs">${chipsHTML}</div>
+      <div class="subtabs">${equipChipsHTML}</div>
     </div>
 
     <div class="grid-2">
@@ -692,6 +732,13 @@ function bindWorkoutContainerEvents() {
     const libGroupBtn = e.target.closest('[data-lib-group]');
     if (libGroupBtn) {
       ui.libGroup = libGroupBtn.dataset.libGroup;
+      renderGymView();
+      return;
+    }
+
+    const libEquipBtn = e.target.closest('[data-lib-equip]');
+    if (libEquipBtn) {
+      ui.libEquip = libEquipBtn.dataset.libEquip;
       renderGymView();
       return;
     }
@@ -784,6 +831,11 @@ function bindWorkoutContainerEvents() {
       return;
     }
 
+    if (act === 'open-custom-ex') {
+      openCustomExerciseModal();
+      return;
+    }
+
     if (act === 'flush-pending') {
       await flushPendingWorkouts({ notify: true });
       return;
@@ -828,6 +880,12 @@ function bindWorkoutContainerEvents() {
 
     if (act === 'manual-rest') {
       startRestTimer(90);
+      return;
+    }
+
+    if (act === 'open-plates') {
+      const exIdx = actBtn.dataset.ex !== undefined ? Number(actBtn.dataset.ex) : null;
+      openPlateCalculatorModal(exIdx);
       return;
     }
 
@@ -1110,6 +1168,31 @@ function bindGymModalEvents() {
     renderExercisePickerList();
   });
 
+  document.getElementById('picker-equips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-peq]');
+    if (!btn) return;
+    ui.pickerEquip = btn.dataset.peq;
+    renderExercisePickerGroups();
+    renderExercisePickerList();
+  });
+
+  document.getElementById('btn-picker-custom-ex')?.addEventListener('click', () => {
+    openCustomExerciseModal({
+      onCreated: (newEx) => {
+        renderExercisePickerGroups();
+        renderExercisePickerList();
+        if (typeof ui.pickerOnSelect === 'function') {
+          const fn = ui.pickerOnSelect;
+          document.getElementById('modal-gym-picker')?.classList.add('hidden');
+          fn(newEx.id);
+        }
+      }
+    });
+  });
+
+  bindCustomExerciseModalEvents();
+  bindPlateCalculatorEvents();
+
   document.getElementById('picker-list')?.addEventListener('click', (e) => {
     const item = e.target.closest('[data-pick-ex-id]');
     if (!item) return;
@@ -1213,6 +1296,7 @@ function bindGymModalEvents() {
 function openExercisePickerModal(onSelect) {
   ui.pickerOnSelect = onSelect;
   ui.pickerGroup = 'todos';
+  ui.pickerEquip = 'todos';
   ui.pickerSearch = '';
 
   const search = document.getElementById('picker-search');
@@ -1225,38 +1309,132 @@ function openExercisePickerModal(onSelect) {
 
 function renderExercisePickerGroups() {
   const wrap = document.getElementById('picker-groups');
-  if (!wrap) return;
-  wrap.innerHTML = [{ id: 'todos', name: 'Todos', icon: '📚' }, ...MUSCLE_GROUPS].map((g) => `
-    <button type="button" class="subtab-btn ${ui.pickerGroup === g.id ? 'active' : ''}" data-pgrp="${g.id}">
-      ${g.icon} ${escapeHtml(g.name)}
-    </button>
-  `).join('');
+  if (wrap) {
+    wrap.innerHTML = [{ id: 'todos', name: 'Todos', icon: '📚' }, ...MUSCLE_GROUPS].map((g) => `
+      <button type="button" class="subtab-btn ${ui.pickerGroup === g.id ? 'active' : ''}" data-pgrp="${g.id}">
+        ${g.icon} ${escapeHtml(g.name)}
+      </button>
+    `).join('');
+  }
+  const eqWrap = document.getElementById('picker-equips');
+  if (eqWrap) {
+    eqWrap.innerHTML = [
+      { id: 'todos', name: 'Todo equipo', icon: '🧰' },
+      ...EQUIPMENT_TYPES,
+      { id: 'propios', name: 'Propios', icon: '⭐' }
+    ].map((eq) => `
+      <button type="button" class="equip-chip ${ui.pickerEquip === eq.id ? 'active' : ''}" data-peq="${eq.id}">
+        ${eq.icon} ${escapeHtml(eq.name)}
+      </button>
+    `).join('');
+  }
 }
 
 function renderExercisePickerList() {
   const list = document.getElementById('picker-list');
   if (!list) return;
-  const q = ui.pickerSearch.trim().toLowerCase();
-  const matches = EXERCISE_LIBRARY.filter((ex) => {
+  const matches = getAllExercises().filter((ex) => {
     const okG = ui.pickerGroup === 'todos' || ex.group === ui.pickerGroup;
-    const okT = !q || ex.name.toLowerCase().includes(q) || ex.group.includes(q) || ex.equipment.toLowerCase().includes(q);
-    return okG && okT;
+    const okE = ui.pickerEquip === 'todos'
+      || (ui.pickerEquip === 'propios' ? Boolean(ex.isCustom) : ex.type === ui.pickerEquip);
+    return okG && okE && matchesExerciseQuery(ex, ui.pickerSearch);
   });
 
   list.innerHTML = matches.length
     ? matches.map((ex) => {
         const g = getMuscleGroupMeta(ex.group);
+        const eq = getEquipmentMeta(ex.type);
         return `
-          <button type="button" class="picker-row" data-pick-ex-id="${ex.id}">
-            <div>
-              <div class="font-bold text-sm">${escapeHtml(ex.name)}</div>
-              <div class="text-xs muted">${escapeHtml(ex.equipment)}</div>
+          <button type="button" class="picker-row" data-pick-ex-id="${escapeAttr(ex.id)}">
+            <div style="min-width:0;">
+              <div class="font-bold text-sm">${ex.isCustom ? '⭐ ' : ''}${escapeHtml(ex.name)}</div>
+              <div class="text-xs muted">${eq.icon} ${escapeHtml(eq.name)} · ${escapeHtml(ex.primary.join(', '))}</div>
             </div>
-            <span class="tag-pill">${g.icon} ${escapeHtml(g.name)}</span>
+            <span class="tag-pill" style="flex-shrink:0;">${g.icon} ${escapeHtml(g.name)}</span>
           </button>
         `;
       }).join('')
-    : `<p class="text-sm muted" style="text-align:center;padding:24px;">Sin coincidencias.</p>`;
+    : `<div style="text-align:center;padding:24px;" class="stack-sm">
+         <p class="text-sm muted">Sin coincidencias.</p>
+         <button type="button" class="btn-secondary btn-sm" onclick="document.getElementById('btn-picker-custom-ex')?.click()">+ Crear ejercicio propio</button>
+       </div>`;
+}
+
+let customExOnCreated = null;
+
+function openCustomExerciseModal({ onCreated = null } = {}) {
+  customExOnCreated = onCreated;
+  const form = document.getElementById('form-custom-exercise');
+  form?.reset();
+  document.getElementById('modal-custom-exercise')?.classList.remove('hidden');
+}
+
+function bindCustomExerciseModalEvents() {
+  const modal = document.getElementById('modal-custom-exercise');
+  if (!modal) return;
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.closest('[data-close-custom-ex]')) {
+      modal.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('form-custom-exercise')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { user } = cbs.getState();
+    if (!user) return;
+
+    const name = document.getElementById('cex-name')?.value.trim() || '';
+    const group = document.getElementById('cex-group')?.value || 'pecho';
+    const type = document.getElementById('cex-type')?.value || 'maquina';
+    const notes = document.getElementById('cex-notes')?.value.trim() || '';
+    if (name.length < 2) {
+      cbs.showToast('Escribe un nombre de al menos 2 caracteres.', 'warning');
+      return;
+    }
+
+    const current = Array.isArray(user.profile_config?.custom_exercises)
+      ? [...user.profile_config.custom_exercises]
+      : [];
+    if (current.length >= 60) {
+      cbs.showToast('Alcanzaste el límite de 60 ejercicios personalizados.', 'warning');
+      return;
+    }
+
+    const newItem = {
+      id: `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      group,
+      type,
+      notes,
+      defaultRest: type === 'cardio' ? 60 : 90
+    };
+    current.unshift(newItem);
+
+    const btn = document.getElementById('btn-cex-save');
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando...'; }
+
+    const res = await api.updateMyProfile({
+      profile_config: { custom_exercises: current }
+    });
+
+    if (btn) { btn.disabled = false; btn.textContent = 'Guardar ejercicio'; }
+
+    if (!res.ok || !res.user) {
+      cbs.showToast(res.error || 'No se pudo guardar el ejercicio.', 'error');
+      return;
+    }
+
+    setCustomExercises(res.user.profile_config?.custom_exercises || current);
+    if (typeof cbs.onUserUpdated === 'function') cbs.onUserUpdated(res.user);
+    modal.classList.add('hidden');
+    cbs.showToast(`"${name}" agregado a tu biblioteca.`, 'success');
+
+    const cb = customExOnCreated;
+    customExOnCreated = null;
+    if (typeof cb === 'function') cb(newItem);
+    renderGymView();
+  });
 }
 
 function openRoutineEditorModal(routine) {
@@ -1372,39 +1550,103 @@ export function openExerciseDetailModal(exerciseId) {
       `).join('')
     : `<p class="text-xs muted">Aún no registras este ejercicio en tu historial.</p>`;
 
+  const eq = getEquipmentMeta(ex.type);
+  const diffLabel = ex.difficulty === 'avanzado' ? 'Avanzado' : (ex.difficulty === 'intermedio' ? 'Intermedio' : 'Principiante');
+  const muscleMapHTML = renderExerciseMuscleMapSVG(ex.mp || [], ex.ms || []);
+
+  const setupHTML = ex.setup
+    ? `<div class="ex-guide-box">
+         <span class="section-heading" style="color:var(--accent);">1. Posición inicial</span>
+         <p class="text-sm muted" style="margin-top:5px;">${escapeHtml(ex.setup)}</p>
+       </div>`
+    : '';
+
+  const mistakesHTML = (ex.mistakes || []).length
+    ? `<div class="ex-guide-box ex-guide-warn">
+         <span class="section-heading" style="color:#fde68a;">⚠️ Errores comunes a evitar</span>
+         <ul class="ex-guide-list text-sm muted" style="margin-top:6px;">
+           ${ex.mistakes.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}
+         </ul>
+       </div>`
+    : '';
+
+  const tipHTML = ex.tip
+    ? `<div class="ex-guide-box ex-guide-tip">
+         <span class="section-heading" style="color:#86efac;">💡 Tip clave</span>
+         <p class="text-sm" style="margin-top:4px;">${escapeHtml(ex.tip)}</p>
+       </div>`
+    : '';
+
+  const deleteCustomBtn = ex.isCustom
+    ? `<button type="button" id="btn-del-custom-ex" class="btn-danger btn-block" data-del-cex="${escapeAttr(ex.id)}">
+         Eliminar este ejercicio personalizado
+       </button>`
+    : '';
+
   const body = document.getElementById('ex-detail-body');
   document.getElementById('ex-detail-title').textContent = ex.name;
 
   body.innerHTML = `
     <div class="stack-md">
-      <div class="row-center" style="flex-wrap:wrap;">
+      <div class="row-center" style="flex-wrap:wrap;gap:6px;">
         <span class="tag-pill">${g.icon} ${escapeHtml(g.name)}</span>
-        <span class="tag-pill">🧰 ${escapeHtml(ex.equipment)}</span>
+        <span class="tag-pill">${eq.icon} ${escapeHtml(eq.name)}</span>
+        ${ex.category ? `<span class="tag-pill">${ex.category === 'compuesto' ? '⚡ Compuesto' : (ex.category === 'cardio' ? '🫀 Cardio' : '🎯 Aislamiento')}</span>` : ''}
+        <span class="ex-meta-pill diff-${escapeAttr(ex.difficulty || 'intermedio')}">${diffLabel}</span>
+        ${ex.unilateral ? '<span class="tag-pill">Unilateral</span>' : ''}
       </div>
 
       <p class="text-sm">${escapeHtml(ex.description)}</p>
 
+      ${muscleMapHTML}
+
       <div class="card stack-sm" style="padding:12px;">
-        <div class="text-xs"><strong>Músculos principales:</strong> <span class="muted">${escapeHtml(ex.primary.join(', '))}</span></div>
-        ${ex.secondary.length ? `<div class="text-xs"><strong>Secundarios:</strong> <span class="muted">${escapeHtml(ex.secondary.join(', '))}</span></div>` : ''}
-        <div class="text-xs"><strong>Variantes:</strong> <span class="muted">${escapeHtml(ex.variants.join(' · '))}</span></div>
+        <div class="text-xs"><strong>Equipo:</strong> <span class="muted">${escapeHtml(ex.equipment)}</span></div>
+        <div class="text-xs"><strong>Músculos principales:</strong> <span style="color:#fb923c;font-weight:700;">${escapeHtml(ex.primary.join(', '))}</span></div>
+        ${ex.secondary.length ? `<div class="text-xs"><strong>Secundarios:</strong> <span style="color:#7dd3fc;">${escapeHtml(ex.secondary.join(', '))}</span></div>` : ''}
+        ${(ex.variants || []).length ? `<div class="text-xs"><strong>Variantes:</strong> <span class="muted">${escapeHtml(ex.variants.join(' · '))}</span></div>` : ''}
       </div>
 
-      <div class="stack-sm">
-        <span class="section-heading">Instrucciones de técnica</span>
-        <ol style="padding-left:18px;display:flex;flex-direction:column;gap:6px;" class="text-sm muted">
+      ${setupHTML}
+
+      <div class="ex-guide-box">
+        <span class="section-heading" style="color:var(--accent);">2. Ejecución paso a paso</span>
+        <ol class="ex-guide-list text-sm muted" style="margin-top:6px;">
           ${ex.instructions.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}
         </ol>
       </div>
 
+      ${mistakesHTML}
+      ${tipHTML}
       ${prBox}
 
       <div class="stack-sm">
         <span class="section-heading">Tu historial reciente en este ejercicio</span>
         ${historyHTML}
       </div>
+
+      ${deleteCustomBtn}
     </div>
   `;
+
+  body.querySelector('#btn-del-custom-ex')?.addEventListener('click', async (ev) => {
+    const idToDel = ev.currentTarget.dataset.delCex;
+    if (!window.confirm('¿Eliminar este ejercicio personalizado de tu biblioteca? (Tu historial ya registrado se conserva).')) return;
+    const { user } = cbs.getState();
+    const nextList = (user?.profile_config?.custom_exercises || []).filter((x) => x.id !== idToDel);
+    ev.currentTarget.disabled = true;
+    const res = await api.updateMyProfile({ profile_config: { custom_exercises: nextList } });
+    if (res.ok && res.user) {
+      setCustomExercises(res.user.profile_config?.custom_exercises || nextList);
+      if (typeof cbs.onUserUpdated === 'function') cbs.onUserUpdated(res.user);
+      document.getElementById('modal-gym-ex-detail')?.classList.add('hidden');
+      renderGymView();
+      cbs.showToast('Ejercicio personalizado eliminado.', 'warning');
+    } else {
+      ev.currentTarget.disabled = false;
+      cbs.showToast(res.error || 'No se pudo eliminar.', 'error');
+    }
+  });
 
   document.getElementById('modal-gym-ex-detail')?.classList.remove('hidden');
 }
@@ -1665,4 +1907,393 @@ function escapeHtml(str) {
 
 function escapeAttr(str) {
   return escapeHtml(str);
+}
+
+/* ============================================================================
+   8. CALCULADORA RÁPIDA DE DISCOS EN BARRA (v3.3)
+   ============================================================================ */
+
+const PLATE_CFG_KEY = 'gymrpg_plate_cfg_v1';
+
+const STANDARD_PLATES = [
+  { kg: 25,   color: '#ef4444', h: 82, w: 15, text: '#fff' },
+  { kg: 20,   color: '#2563eb', h: 78, w: 14, text: '#fff' },
+  { kg: 15,   color: '#eab308', h: 68, w: 13, text: '#090d16' },
+  { kg: 10,   color: '#22c55e', h: 58, w: 12, text: '#052e16' },
+  { kg: 5,    color: '#e2e8f0', h: 48, w: 11, text: '#0f172a' },
+  { kg: 2.5,  color: '#38bdf8', h: 38, w: 10, text: '#04131f' },
+  { kg: 1.25, color: '#94a3b8', h: 32, w: 9,  text: '#0f172a' }
+];
+
+const BAR_PRESETS = [
+  { kg: 20, label: '20 kg · Olímpica' },
+  { kg: 15, label: '15 kg · Femenil' },
+  { kg: 10, label: '10 kg · Barra Z' },
+  { kg: 0,  label: '0 kg · Prensa/Hack' }
+];
+
+const plateState = {
+  targetKg: 60,
+  barKg: 20,
+  enabledPlates: [25, 20, 15, 10, 5, 2.5, 1.25],
+  contextExIdx: null
+};
+
+function loadPlatePrefs() {
+  try {
+    const raw = localStorage.getItem(PLATE_CFG_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.barKg === 'number') plateState.barKg = parsed.barKg;
+    if (Array.isArray(parsed.enabledPlates) && parsed.enabledPlates.length) {
+      plateState.enabledPlates = parsed.enabledPlates.map(Number).filter((n) => n > 0);
+    }
+  } catch (_) {}
+}
+
+function savePlatePrefs() {
+  try {
+    localStorage.setItem(PLATE_CFG_KEY, JSON.stringify({
+      barKg: plateState.barKg,
+      enabledPlates: plateState.enabledPlates
+    }));
+  } catch (_) {}
+}
+
+function openPlateCalculatorModal(exIdx = null) {
+  loadPlatePrefs();
+  plateState.contextExIdx = Number.isInteger(exIdx) ? exIdx : null;
+
+  const subEl = document.getElementById('plate-calc-subtitle');
+  const blk = plateState.contextExIdx !== null ? activeSession?.exercises?.[plateState.contextExIdx] : null;
+
+  if (blk) {
+    if (subEl) subEl.textContent = blk.name;
+    // Sugerir barra según ejercicio
+    if (blk.exercise_id === 'curl_barra_z' || blk.exercise_id === 'press_frances') {
+      plateState.barKg = 10;
+    } else if (blk.type === 'maquina') {
+      plateState.barKg = 0;
+    } else if (plateState.barKg === 0) {
+      plateState.barKg = 20;
+    }
+
+    // Prellenar con el peso actual o más alto de la tarjeta
+    const nextUndone = (blk.sets || []).find((s) => !s.done && Number(s.weight) > 0);
+    const maxWeight = Math.max(0, ...(blk.sets || []).map((s) => Number(s.weight) || 0));
+    const picked = nextUndone ? Number(nextUndone.weight) : maxWeight;
+    if (picked > 0) plateState.targetKg = picked;
+  } else {
+    if (subEl) subEl.textContent = 'Calcula qué discos cargar por lado';
+  }
+
+  renderPlateCalculatorModal();
+  document.getElementById('modal-plate-calc')?.classList.remove('hidden');
+}
+
+function computePlateBreakdown(targetKg, barKg, enabledPlates) {
+  const cleanTarget = Math.max(0, Number(targetKg) || 0);
+  const cleanBar = Math.max(0, Number(barKg) || 0);
+  const sorted = [...enabledPlates].sort((a, b) => b - a);
+  const smallest = sorted.length ? sorted[sorted.length - 1] : 1.25;
+
+  if (cleanTarget <= cleanBar) {
+    return {
+      barKg: cleanBar,
+      perSideTarget: 0,
+      perSideLoaded: 0,
+      actualTotal: cleanBar,
+      diff: Math.round((cleanTarget - cleanBar) * 100) / 100,
+      platesPerSide: [],
+      grouped: [],
+      stepKg: smallest * 2
+    };
+  }
+
+  const perSideTarget = (cleanTarget - cleanBar) / 2;
+  let rem = Math.round(perSideTarget * 1000); // miligramos para evitar flotantes
+  const platesPerSide = [];
+  const counts = {};
+
+  for (const pKg of sorted) {
+    const pMg = Math.round(pKg * 1000);
+    while (rem >= pMg && platesPerSide.length < 14) {
+      platesPerSide.push(pKg);
+      counts[pKg] = (counts[pKg] || 0) + 1;
+      rem -= pMg;
+    }
+  }
+
+  const perSideLoaded = Math.round(platesPerSide.reduce((a, b) => a + b, 0) * 100) / 100;
+  const actualTotal = Math.round((cleanBar + perSideLoaded * 2) * 100) / 100;
+  const diff = Math.round((cleanTarget - actualTotal) * 100) / 100;
+
+  const grouped = sorted
+    .filter((k) => counts[k] > 0)
+    .map((k) => ({ kg: k, count: counts[k], meta: STANDARD_PLATES.find((p) => p.kg === k) }));
+
+  return {
+    barKg: cleanBar,
+    perSideTarget: Math.round(perSideTarget * 100) / 100,
+    perSideLoaded,
+    actualTotal,
+    diff,
+    platesPerSide,
+    grouped,
+    stepKg: smallest * 2
+  };
+}
+
+function renderBarbellVisualSVG(platesPerSide, barKg) {
+  const plateLookup = Object.fromEntries(STANDARD_PLATES.map((p) => [p.kg, p]));
+  let x = 94;
+  const rects = platesPerSide.map((kg) => {
+    const m = plateLookup[kg] || { color: '#38bdf8', h: 40, w: 11, text: '#090d16' };
+    const y = 55 - m.h / 2;
+    const svg = `
+      <g>
+        <rect x="${x}" y="${y}" width="${m.w}" height="${m.h}" rx="3" fill="${m.color}" stroke="#090d16" stroke-width="1.2"/>
+        <text x="${x + m.w / 2}" y="58" text-anchor="middle" fill="${m.text}" font-size="7.5" font-weight="900">${kg === 1.25 ? '1.2' : kg}</text>
+      </g>
+    `;
+    x += m.w + 2;
+    return svg;
+  }).join('');
+
+  const sleeveEnd = Math.max(250, x + 28);
+
+  return `
+    <div class="barbell-visual-box">
+      <svg viewBox="0 0 ${sleeveEnd} 110" class="chart-svg" style="max-height:112px;" role="img" aria-label="Discos por lado en la barra">
+        <!-- Eje de la barra -->
+        <rect x="6" y="49" width="76" height="12" rx="3" fill="#64748b"/>
+        <!-- Moleteado -->
+        <rect x="18" y="49" width="38" height="12" fill="#475569" opacity="0.6"/>
+        <!-- Tope / collar interno -->
+        <rect x="80" y="41" width="11" height="28" rx="3" fill="#cbd5e1"/>
+        <!-- Manga para discos -->
+        <rect x="91" y="46" width="${sleeveEnd - 98}" height="18" rx="3" fill="#94a3b8"/>
+        <!-- Discos apilados -->
+        ${rects}
+        <!-- Etiqueta de barra -->
+        <text x="44" y="84" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="700">Barra ${barKg} kg</text>
+        <text x="${Math.min(sleeveEnd - 58, Math.max(145, x / 2 + 45))}" y="102" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="800">
+          ${platesPerSide.length ? '← 1 LADO DE LA BARRA →' : 'SOLO BARRA (SIN DISCOS)'}
+        </text>
+      </svg>
+    </div>
+  `;
+}
+
+function renderPlateCalculatorModal() {
+  const body = document.getElementById('plate-calc-body');
+  const foot = document.getElementById('plate-calc-foot');
+  if (!body) return;
+
+  const calc = computePlateBreakdown(plateState.targetKg, plateState.barKg, plateState.enabledPlates);
+  const nearestUp = Math.round((calc.actualTotal + calc.stepKg) * 100) / 100;
+
+  const groupedHTML = calc.grouped.length
+    ? calc.grouped.map((g) => `
+        <span class="plate-pill" style="border-color:${g.meta?.color || '#38bdf8'};">
+          <i class="hm-swatch" style="background:${g.meta?.color || '#38bdf8'};"></i>
+          <strong>${g.count}×</strong> ${g.kg} kg
+        </span>
+      `).join('')
+    : `<span class="text-xs muted">${plateState.targetKg < plateState.barKg ? 'El peso objetivo es menor al de la barra.' : 'Solo barra vacía, sin discos adicionales.'}</span>`;
+
+  const diffAlertHTML = Math.abs(calc.diff) >= 0.01
+    ? `
+      <div class="alert alert-warning row-between" style="flex-wrap:wrap;gap:8px;padding:9px 11px;">
+        <span class="text-xs">Con tus discos activos cargas <strong>${calc.actualTotal} kg</strong> (${calc.diff > 0 ? `faltan ${calc.diff} kg` : `sobran ${Math.abs(calc.diff)} kg`}).</span>
+        <div class="row-center" style="gap:6px;">
+          <button type="button" class="btn-secondary btn-sm" data-plate-set="${calc.actualTotal}">${calc.actualTotal} kg</button>
+          <button type="button" class="btn-secondary btn-sm" data-plate-set="${nearestUp}">${nearestUp} kg</button>
+        </div>
+      </div>
+    `
+    : '';
+
+  const warmups = [50, 70, 85, 100].map((pct) => {
+    const raw = (plateState.targetKg * pct) / 100;
+    const rounded = Math.max(plateState.barKg, Math.round(raw / calc.stepKg) * calc.stepKg);
+    return { pct, kg: Math.round(rounded * 100) / 100 };
+  });
+
+  body.innerHTML = `
+    <!-- Input y controles rápidos de peso -->
+    <div class="card stack-sm" style="padding:12px;">
+      <label class="field-label mb-0" for="plate-target-input">Peso total objetivo (kg)</label>
+      <div class="plate-stepper">
+        <button type="button" class="btn-secondary btn-sm" data-plate-delta="-5">-5</button>
+        <button type="button" class="btn-secondary btn-sm" data-plate-delta="-2.5">-2.5</button>
+        <input type="number" id="plate-target-input" inputmode="decimal" step="0.5" min="0" max="600"
+          class="input-field" style="text-align:center;font-size:18px;font-weight:900;padding:8px;"
+          value="${plateState.targetKg}" />
+        <button type="button" class="btn-secondary btn-sm" data-plate-delta="2.5">+2.5</button>
+        <button type="button" class="btn-secondary btn-sm" data-plate-delta="5">+5</button>
+      </div>
+      <div class="row-center" style="flex-wrap:wrap;gap:6px;margin-top:4px;">
+        ${[40, 60, 80, 100, 120, 140].map((w) => `
+          <button type="button" class="equip-chip ${plateState.targetKg === w ? 'active' : ''}" data-plate-set="${w}">${w} kg</button>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Diagrama visual de la barra -->
+    ${renderBarbellVisualSVG(calc.platesPerSide, calc.barKg)}
+
+    <!-- Resumen exacto por lado -->
+    <div class="card stack-sm" style="padding:12px;">
+      <div class="row-between">
+        <span class="section-heading">Cargar en CADA lado</span>
+        <span class="tag-pill tag-pill-success">${calc.perSideLoaded} kg / lado · Total ${calc.actualTotal} kg</span>
+      </div>
+      <div class="row-center" style="flex-wrap:wrap;gap:8px;margin-top:4px;">
+        ${groupedHTML}
+      </div>
+    </div>
+
+    ${diffAlertHTML}
+
+    <!-- Series de aproximación / calentamiento -->
+    <div class="card stack-sm" style="padding:12px;">
+      <span class="section-heading">Aproximación rápida (toca para ver discos)</span>
+      <div class="grid-4">
+        ${warmups.map((w) => `
+          <button type="button" class="warmup-chip ${plateState.targetKg === w.kg ? 'active' : ''}" data-plate-set="${w.kg}">
+            <span class="text-xs muted">${w.pct}%</span>
+            <strong class="text-sm">${w.kg} kg</strong>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Tipo de barra -->
+    <div class="stack-sm">
+      <span class="section-heading">Peso de la barra / soporte</span>
+      <div class="row-center" style="flex-wrap:wrap;gap:6px;">
+        ${BAR_PRESETS.map((b) => `
+          <button type="button" class="equip-chip ${plateState.barKg === b.kg ? 'active' : ''}" data-plate-bar="${b.kg}">
+            ${b.label}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Discos disponibles en tu gimnasio -->
+    <div class="stack-sm">
+      <span class="section-heading">Discos disponibles en tu gym (toca para activar/quitar)</span>
+      <div class="row-center" style="flex-wrap:wrap;gap:6px;">
+        ${STANDARD_PLATES.map((p) => {
+          const on = plateState.enabledPlates.includes(p.kg);
+          return `
+            <button type="button" class="plate-chip ${on ? 'active' : ''}" data-plate-toggle="${p.kg}">
+              <i class="hm-swatch" style="background:${p.color};"></i> ${p.kg} kg
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  if (foot) {
+    const blk = plateState.contextExIdx !== null ? activeSession?.exercises?.[plateState.contextExIdx] : null;
+    if (blk) {
+      foot.innerHTML = `
+        <button type="button" id="btn-plate-apply" class="btn-primary btn-block" data-plate-apply="${calc.actualTotal}">
+          ✓ Aplicar ${calc.actualTotal} kg a la siguiente serie
+        </button>
+      `;
+      foot.classList.remove('hidden');
+    } else {
+      foot.classList.add('hidden');
+      foot.innerHTML = '';
+    }
+  }
+}
+
+function bindPlateCalculatorEvents() {
+  const modal = document.getElementById('modal-plate-calc');
+  if (!modal) return;
+
+  modal.addEventListener('click', async (e) => {
+    if (e.target === modal || e.target.closest('[data-close-plate-calc]')) {
+      modal.classList.add('hidden');
+      return;
+    }
+
+    const deltaBtn = e.target.closest('[data-plate-delta]');
+    if (deltaBtn) {
+      const d = Number(deltaBtn.dataset.plateDelta) || 0;
+      plateState.targetKg = Math.max(0, Math.round((plateState.targetKg + d) * 100) / 100);
+      renderPlateCalculatorModal();
+      return;
+    }
+
+    const setBtn = e.target.closest('[data-plate-set]');
+    if (setBtn) {
+      plateState.targetKg = Math.max(0, Number(setBtn.dataset.plateSet) || 0);
+      renderPlateCalculatorModal();
+      return;
+    }
+
+    const barBtn = e.target.closest('[data-plate-bar]');
+    if (barBtn) {
+      plateState.barKg = Number(barBtn.dataset.plateBar) || 0;
+      savePlatePrefs();
+      renderPlateCalculatorModal();
+      return;
+    }
+
+    const togBtn = e.target.closest('[data-plate-toggle]');
+    if (togBtn) {
+      const kg = Number(togBtn.dataset.plateToggle);
+      const idx = plateState.enabledPlates.indexOf(kg);
+      if (idx >= 0) {
+        if (plateState.enabledPlates.length <= 1) {
+          cbs.showToast('Deja al menos un tamaño de disco activo.', 'warning');
+          return;
+        }
+        plateState.enabledPlates.splice(idx, 1);
+      } else {
+        plateState.enabledPlates.push(kg);
+      }
+      savePlatePrefs();
+      renderPlateCalculatorModal();
+      return;
+    }
+
+    const applyBtn = e.target.closest('[data-plate-apply]');
+    if (applyBtn && activeSession && plateState.contextExIdx !== null) {
+      const val = Number(applyBtn.dataset.plateApply) || 0;
+      const blk = activeSession.exercises[plateState.contextExIdx];
+      const { user } = cbs.getState();
+      if (blk && blk.sets?.length) {
+        const targetSet = blk.sets.find((s) => !s.done) || blk.sets[blk.sets.length - 1];
+        targetSet.weight = String(val);
+        if (user) await saveActiveWorkout(user.user_id, activeSession);
+        modal.classList.add('hidden');
+        renderGymView();
+        cbs.showToast(`Peso actualizado a ${val} kg en ${blk.name}.`, 'success');
+      }
+    }
+  });
+
+  modal.addEventListener('input', (e) => {
+    if (e.target.id === 'plate-target-input') {
+      const raw = e.target.value;
+      const pos = e.target.selectionStart;
+      const num = Number(raw);
+      if (!Number.isNaN(num) && num >= 0 && num <= 600) {
+        plateState.targetKg = num;
+        renderPlateCalculatorModal();
+        const fresh = document.getElementById('plate-target-input');
+        if (fresh) {
+          fresh.focus();
+          try { fresh.setSelectionRange(pos, pos); } catch (_) {}
+        }
+      }
+    }
+  });
 }

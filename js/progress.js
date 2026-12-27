@@ -7,6 +7,7 @@
 import { MUSCLE_GROUPS, getExerciseById, getMuscleGroupMeta } from './exercises.js';
 import { openExerciseDetailModal } from './gym.js';
 import { buildCalendarTabHTML, handleMotivationClick } from './motivation.js';
+import { renderWeeklyMuscleHeatmapSVG, MUSCLE_HEAT_LABELS, getHeatColorForSets } from './art.js';
 import { api } from './api.js';
 
 let cbs = {};
@@ -14,7 +15,8 @@ let cbs = {};
 const ui = {
   subtab: 'records',     // records | history | calendar | stats
   prGroup: 'todos',
-  chartExerciseId: ''
+  chartExerciseId: '',
+  heatmapDays: 7         // 7 | 14 | 30
 };
 
 export function initProgressModule(callbacks) {
@@ -329,7 +331,11 @@ function buildStatsTabHTML(workouts) {
     `;
   }).join('');
 
+  const heatmapCardHTML = buildMuscleHeatmapCardHTML(workouts, ui.heatmapDays);
+
   return `
+    ${heatmapCardHTML}
+
     <div class="grid-2">
       <div class="card stack-sm">
         <span class="section-heading">Volumen semanal (últimas 8 semanas)</span>
@@ -349,6 +355,140 @@ function buildStatsTabHTML(workouts) {
       </div>
       <div class="grid-2">
         ${muscleBarsHTML}
+      </div>
+    </div>
+  `;
+}
+
+
+const GROUP_FALLBACK_MP = {
+  pecho: ['chest'],
+  espalda: ['lats', 'upper_back'],
+  hombros: ['front_delts', 'side_delts'],
+  biceps: ['biceps'],
+  triceps: ['triceps'],
+  piernas: ['quads', 'glutes', 'hamstrings'],
+  abdomen: ['abs']
+};
+
+function computeMuscleHeatmapData(workouts, days) {
+  const now = Date.now();
+  const cutoff = now - days * 86400000;
+  const load = {};
+  Object.keys(MUSCLE_HEAT_LABELS).forEach((k) => {
+    load[k] = { sets: 0, lastMs: 0 };
+  });
+
+  let sessionsInWindow = 0;
+  let cardioSessions = 0;
+
+  workouts.forEach((wk) => {
+    const t = new Date(wk.ended_at || wk.created_at).getTime();
+    if (Number.isNaN(t) || t < cutoff) return;
+    sessionsInWindow += 1;
+
+    (wk.exercises || []).forEach((ex) => {
+      const setsCount = (ex.sets || []).length;
+      if (setsCount <= 0) return;
+
+      if (ex.type === 'cardio' || ex.muscle_group === 'cardio') {
+        cardioSessions += 1;
+        return;
+      }
+
+      const meta = getExerciseById(ex.exercise_id);
+      const mp = (meta?.mp && meta.mp.length) ? meta.mp : (GROUP_FALLBACK_MP[ex.muscle_group] || []);
+      const ms = (meta?.ms && meta.ms.length) ? meta.ms : [];
+
+      mp.forEach((mKey) => {
+        if (!load[mKey]) return;
+        load[mKey].sets += setsCount;
+        if (t > load[mKey].lastMs) load[mKey].lastMs = t;
+      });
+      ms.forEach((mKey) => {
+        if (!load[mKey]) return;
+        load[mKey].sets += setsCount * 0.5;
+        if (t > load[mKey].lastMs) load[mKey].lastMs = t;
+      });
+    });
+  });
+
+  const ranked = Object.entries(load)
+    .map(([key, v]) => ({
+      key,
+      label: MUSCLE_HEAT_LABELS[key] || key,
+      sets: Math.round(v.sets * 10) / 10,
+      daysAgo: v.lastMs ? Math.max(0, Math.floor((now - v.lastMs) / 86400000)) : null,
+      heat: getHeatColorForSets(v.sets, days)
+    }))
+    .sort((a, b) => b.sets - a.sets);
+
+  return {
+    load,
+    ranked,
+    worked: ranked.filter((x) => x.sets > 0),
+    rested: ranked.filter((x) => x.sets === 0),
+    sessionsInWindow,
+    cardioSessions
+  };
+}
+
+function buildMuscleHeatmapCardHTML(workouts, days) {
+  const hm = computeMuscleHeatmapData(workouts, days);
+  const svgHTML = renderWeeklyMuscleHeatmapSVG(hm.load, { windowDays: days });
+
+  const workedHTML = hm.worked.length
+    ? hm.worked.slice(0, 7).map((item) => {
+        const recency = item.daysAgo === 0 ? 'Hoy' : (item.daysAgo === 1 ? 'Ayer' : `Hace ${item.daysAgo}d`);
+        return `
+          <div class="hm-row">
+            <div class="row-center" style="gap:7px;min-width:0;">
+              <i class="hm-swatch" style="background:${item.heat.fill};"></i>
+              <strong class="text-xs">${escapeHtml(item.label)}</strong>
+            </div>
+            <div class="row-center" style="gap:8px;flex-shrink:0;">
+              <span class="text-xs muted">${recency}</span>
+              <span class="hm-pill" style="color:${item.heat.fill};border-color:${item.heat.fill}55;">${item.sets} ser.</span>
+            </div>
+          </div>
+        `;
+      }).join('')
+    : `<p class="text-xs muted">Sin entrenamientos registrados en los últimos ${days} días. ¡Tu mapa se encenderá con tu próxima sesión!</p>`;
+
+  const restedHTML = hm.rested.length
+    ? hm.rested.slice(0, 8).map((item) => `<span class="ex-meta-pill">${escapeHtml(item.label)}</span>`).join('')
+    : `<span class="tag-pill tag-pill-success">¡Cuerpo completo trabajado!</span>`;
+
+  return `
+    <div class="card stack-md">
+      <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+        <div>
+          <span class="section-heading">🔥 Mapa de calor muscular</span>
+          <div class="text-xs muted">
+            ${hm.sessionsInWindow} sesión(es) en ${days} días · Series efectivas (principal = 1, secundario = 0.5)
+          </div>
+        </div>
+        <div class="row-center" style="gap:5px;">
+          ${[7, 14, 30].map((d) => `
+            <button type="button" class="equip-chip ${days === d ? 'active' : ''}" data-hm-days="${d}">${d}d</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="heatmap-layout">
+        ${svgHTML}
+
+        <div class="stack-md flex-1" style="min-width:0;">
+          <div class="stack-sm">
+            <span class="text-xs font-bold muted">MÚSCULOS MÁS TRABAJADOS (${days}D)</span>
+            <div class="stack-sm" style="gap:6px;">${workedHTML}</div>
+          </div>
+
+          <div class="stack-sm">
+            <span class="text-xs font-bold muted">DESCANSADOS / SIN TRABAJO (${hm.rested.length})</span>
+            <div class="row-center" style="flex-wrap:wrap;gap:6px;">${restedHTML}</div>
+          </div>
+        </div>
       </div>
     </div>
   `;
@@ -485,6 +625,13 @@ function bindProgressEvents() {
     const grpBtn = e.target.closest('[data-pr-group]');
     if (grpBtn) {
       ui.prGroup = grpBtn.dataset.prGroup;
+      renderProgressView();
+      return;
+    }
+
+    const hmBtn = e.target.closest('[data-hm-days]');
+    if (hmBtn) {
+      ui.heatmapDays = Number(hmBtn.dataset.hmDays) || 7;
       renderProgressView();
       return;
     }

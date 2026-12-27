@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymrpg-v3.1.0-visual-ia';
+const CACHE_NAME = 'gymrpg-v3.3.0-heatmap-discos';
 
 const APP_SHELL = [
   './',

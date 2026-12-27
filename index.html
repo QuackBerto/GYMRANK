@@ -10,6 +10,7 @@
   <meta name="color-scheme" content="dark" />
 
   <!-- Integración nativa iPhone (PWA) -->
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Gym RPG" />
@@ -307,16 +308,20 @@
     </div>
   </div>
 
-  <!-- 2. Selector de ejercicios (Etapa 3) -->
+  <!-- 2. Selector de ejercicios (v3.2 con filtros de equipo y propios) -->
   <div id="modal-gym-picker" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-box modal-box-tall">
       <div class="modal-head row-between">
         <h3>Seleccionar ejercicio</h3>
-        <button type="button" class="icon-btn" data-close-gym-modal="modal-gym-picker">✕</button>
+        <div class="row-center" style="gap:6px;">
+          <button type="button" id="btn-picker-custom-ex" class="btn-secondary btn-sm">+ Propio</button>
+          <button type="button" class="icon-btn" data-close-gym-modal="modal-gym-picker">✕</button>
+        </div>
       </div>
       <div style="padding:12px 16px 4px;" class="stack-sm">
-        <input type="search" id="picker-search" class="input-field" placeholder="Buscar ejercicio o material..." autocomplete="off" />
+        <input type="search" id="picker-search" class="input-field" placeholder="Buscar en español o inglés (ej. búlgara, polea, bench)..." autocomplete="off" />
         <div id="picker-groups" class="subtabs"></div>
+        <div id="picker-equips" class="subtabs"></div>
       </div>
       <div id="picker-list" class="modal-scroll"></div>
     </div>
@@ -504,6 +509,72 @@
         <div id="dash-widgets-list" class="stack-sm"></div>
         <button type="submit" id="btn-save-dash-config" class="btn-primary btn-block">Guardar diseño</button>
       </form>
+    </div>
+  </div>
+
+
+  <!-- 13. Crear ejercicio personalizado (v3.2) -->
+  <div id="modal-custom-exercise" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head row-between">
+        <h3>⭐ Nuevo ejercicio propio</h3>
+        <button type="button" class="icon-btn" data-close-custom-ex="1">✕</button>
+      </div>
+      <form id="form-custom-exercise" class="modal-body stack-md">
+        <p class="text-xs muted">Agrega cualquier máquina o variante de tu gimnasio. Se guarda en tu cuenta y genera historial y PRs automáticamente.</p>
+        <div>
+          <label class="field-label" for="cex-name">Nombre del ejercicio</label>
+          <input type="text" id="cex-name" class="input-field" maxlength="60" placeholder="Ej. Press convergente Hammer" required />
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="cex-group">Grupo muscular</label>
+            <select id="cex-group" class="input-field">
+              <option value="pecho">🫁 Pecho</option>
+              <option value="espalda">🦅 Espalda</option>
+              <option value="hombros">🛡️ Hombros</option>
+              <option value="biceps">💪 Bíceps / Antebrazo</option>
+              <option value="triceps">🔱 Tríceps</option>
+              <option value="piernas">🦵 Piernas / Glúteo</option>
+              <option value="abdomen">🧱 Abdomen</option>
+              <option value="cardio">🫀 Cardio</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="cex-type">Tipo de equipo</label>
+            <select id="cex-type" class="input-field">
+              <option value="maquina">⚙️ Máquina</option>
+              <option value="barra">🏋️ Barra</option>
+              <option value="mancuerna">💪 Mancuernas</option>
+              <option value="polea">⛓️ Polea</option>
+              <option value="smith">🔩 Máquina Smith</option>
+              <option value="peso_corporal">🤸 Calistenia / Peso corporal</option>
+              <option value="cardio">🫀 Cardio</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="cex-notes">Notas o ajuste de máquina (opcional)</label>
+          <input type="text" id="cex-notes" class="input-field" maxlength="160" placeholder="Ej. Asiento en nivel 4, agarre neutro" />
+        </div>
+        <button type="submit" id="btn-cex-save" class="btn-primary btn-block">Guardar ejercicio</button>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- 14. Calculadora rápida de discos en barra (v3.3) -->
+  <div id="modal-plate-calc" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-tall">
+      <div class="modal-head row-between">
+        <div>
+          <h3>💿 Calculadora de Discos</h3>
+          <p id="plate-calc-subtitle" class="text-xs muted">Calcula qué discos cargar por lado</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-plate-calc="1">✕</button>
+      </div>
+      <div id="plate-calc-body" class="modal-scroll stack-md"></div>
+      <div id="plate-calc-foot" class="modal-foot hidden"></div>
     </div>
   </div>
 

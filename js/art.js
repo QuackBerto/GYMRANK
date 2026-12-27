@@ -469,3 +469,250 @@ function drawEmberStage(stage) {
     <circle cx="67" cy="46" r="1.4" fill="#0f172a"/>
   `;
 }
+
+/* ============================================================================
+   3. MAPA MUSCULAR ANATÓMICO (FRENTE Y ESPALDA) PARA FICHA DE EJERCICIO (v3.2)
+   ============================================================================ */
+
+export function renderExerciseMuscleMapSVG(primaryList = [], secondaryList = []) {
+  const prim = new Set(Array.isArray(primaryList) ? primaryList : []);
+  const sec = new Set(Array.isArray(secondaryList) ? secondaryList : []);
+
+  const fillFor = (key) => {
+    if (prim.has(key)) return '#f97316';
+    if (sec.has(key)) return '#38bdf8';
+    return '#26334d';
+  };
+
+  const opFor = (key) => (prim.has(key) ? '0.96' : (sec.has(key) ? '0.82' : '0.68'));
+  const isCardio = prim.has('cardio');
+
+  const cardioBadge = isCardio
+    ? `<circle cx="52" cy="54" r="7" fill="#ef4444" stroke="#fecaca" stroke-width="1.5"/>`
+    : '';
+
+  return `
+    <div class="muscle-map-card">
+      <svg class="muscle-map-svg" viewBox="0 0 220 170" role="img" aria-label="Mapa de músculos trabajados">
+        <!-- Etiquetas -->
+        <text x="55" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="800">FRENTE</text>
+        <text x="165" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="800">ESPALDA</text>
+
+        <!-- ===== SILUETA FRONTAL ===== -->
+        <g transform="translate(0, 4)">
+          <circle cx="55" cy="24" r="9.5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+          <rect x="51" y="33" width="8" height="6" rx="2" fill="#1e293b"/>
+          <!-- Trapecio -->
+          <path d="M44 39 L51 36 L59 36 L66 39 L63 44 L47 44 Z" fill="${fillFor('traps')}" opacity="${opFor('traps')}"/>
+          <!-- Deltoides front/side -->
+          <ellipse cx="36" cy="48" rx="6.5" ry="8" fill="${fillFor('front_delts') !== '#26334d' ? fillFor('front_delts') : fillFor('side_delts')}" opacity="${opFor('front_delts') === '0.68' ? opFor('side_delts') : opFor('front_delts')}"/>
+          <ellipse cx="74" cy="48" rx="6.5" ry="8" fill="${fillFor('front_delts') !== '#26334d' ? fillFor('front_delts') : fillFor('side_delts')}" opacity="${opFor('front_delts') === '0.68' ? opFor('side_delts') : opFor('front_delts')}"/>
+          <!-- Pecho -->
+          <path d="M41 44 L54 44 L54 58 C47 59 42 56 41 49 Z" fill="${fillFor('chest')}" opacity="${opFor('chest')}"/>
+          <path d="M69 44 L56 44 L56 58 C63 59 68 56 69 49 Z" fill="${fillFor('chest')}" opacity="${opFor('chest')}"/>
+          ${cardioBadge}
+          <!-- Bíceps -->
+          <rect x="29" y="55" width="9" height="19" rx="4.5" fill="${fillFor('biceps')}" opacity="${opFor('biceps')}"/>
+          <rect x="72" y="55" width="9" height="19" rx="4.5" fill="${fillFor('biceps')}" opacity="${opFor('biceps')}"/>
+          <!-- Antebrazos -->
+          <rect x="27" y="75" width="8" height="20" rx="4" fill="${fillFor('forearms')}" opacity="${opFor('forearms')}"/>
+          <rect x="75" y="75" width="8" height="20" rx="4" fill="${fillFor('forearms')}" opacity="${opFor('forearms')}"/>
+          <!-- Abdomen y Oblicuos -->
+          <rect x="48" y="60" width="14" height="28" rx="4" fill="${fillFor('abs')}" opacity="${opFor('abs')}"/>
+          <path d="M42 60 L47 61 L47 86 L43 84 Z" fill="${fillFor('obliques')}" opacity="${opFor('obliques')}"/>
+          <path d="M68 60 L63 61 L63 86 L67 84 Z" fill="${fillFor('obliques')}" opacity="${opFor('obliques')}"/>
+          <!-- Aductores -->
+          <path d="M50 91 L54.5 91 L54 119 L49 116 Z" fill="${fillFor('adductors')}" opacity="${opFor('adductors')}"/>
+          <path d="M60 91 L55.5 91 L56 119 L61 116 Z" fill="${fillFor('adductors')}" opacity="${opFor('adductors')}"/>
+          <!-- Cuádriceps -->
+          <path d="M41 90 L50 91 L49 124 L42 124 Z" fill="${fillFor('quads')}" opacity="${opFor('quads')}"/>
+          <path d="M69 90 L60 91 L61 124 L68 124 Z" fill="${fillFor('quads')}" opacity="${opFor('quads')}"/>
+          <!-- Gemelos front -->
+          <rect x="42" y="128" width="9" height="26" rx="4.5" fill="${fillFor('calves')}" opacity="${opFor('calves')}"/>
+          <rect x="59" y="128" width="9" height="26" rx="4.5" fill="${fillFor('calves')}" opacity="${opFor('calves')}"/>
+        </g>
+
+        <!-- ===== SILUETA TRASERA ===== -->
+        <g transform="translate(110, 4)">
+          <circle cx="55" cy="24" r="9.5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+          <rect x="51" y="33" width="8" height="6" rx="2" fill="#1e293b"/>
+          <!-- Trapecio -->
+          <path d="M43 39 L55 35 L67 39 L61 52 L55 56 L49 52 Z" fill="${fillFor('traps')}" opacity="${opFor('traps')}"/>
+          <!-- Deltoides posterior -->
+          <ellipse cx="36" cy="48" rx="6.5" ry="8" fill="${fillFor('rear_delts') !== '#26334d' ? fillFor('rear_delts') : fillFor('side_delts')}" opacity="${opFor('rear_delts') === '0.68' ? opFor('side_delts') : opFor('rear_delts')}"/>
+          <ellipse cx="74" cy="48" rx="6.5" ry="8" fill="${fillFor('rear_delts') !== '#26334d' ? fillFor('rear_delts') : fillFor('side_delts')}" opacity="${opFor('rear_delts') === '0.68' ? opFor('side_delts') : opFor('rear_delts')}"/>
+          <!-- Espalda alta / romboides -->
+          <path d="M46 47 L64 47 L62 61 L48 61 Z" fill="${fillFor('upper_back')}" opacity="${opFor('upper_back')}"/>
+          <!-- Dorsales (Lats) -->
+          <path d="M40 50 L47 54 L48 75 L42 70 Z" fill="${fillFor('lats')}" opacity="${opFor('lats')}"/>
+          <path d="M70 50 L63 54 L62 75 L68 70 Z" fill="${fillFor('lats')}" opacity="${opFor('lats')}"/>
+          <!-- Espalda baja -->
+          <rect x="48" y="63" width="14" height="19" rx="4" fill="${fillFor('lower_back')}" opacity="${opFor('lower_back')}"/>
+          <!-- Tríceps -->
+          <rect x="29" y="55" width="9" height="19" rx="4.5" fill="${fillFor('triceps')}" opacity="${opFor('triceps')}"/>
+          <rect x="72" y="55" width="9" height="19" rx="4.5" fill="${fillFor('triceps')}" opacity="${opFor('triceps')}"/>
+          <!-- Antebrazos -->
+          <rect x="27" y="75" width="8" height="20" rx="4" fill="${fillFor('forearms')}" opacity="${opFor('forearms')}"/>
+          <rect x="75" y="75" width="8" height="20" rx="4" fill="${fillFor('forearms')}" opacity="${opFor('forearms')}"/>
+          <!-- Glúteos -->
+          <path d="M41 84 L54.5 84 L54.5 101 C47 102 41 97 41 90 Z" fill="${fillFor('glutes')}" opacity="${opFor('glutes')}"/>
+          <path d="M69 84 L55.5 84 L55.5 101 C63 102 69 97 69 90 Z" fill="${fillFor('glutes')}" opacity="${opFor('glutes')}"/>
+          <!-- Isquiotibiales -->
+          <rect x="41" y="102" width="12" height="24" rx="5" fill="${fillFor('hamstrings')}" opacity="${opFor('hamstrings')}"/>
+          <rect x="57" y="102" width="12" height="24" rx="5" fill="${fillFor('hamstrings')}" opacity="${opFor('hamstrings')}"/>
+          <!-- Gemelos -->
+          <rect x="42" y="128" width="9.5" height="26" rx="4.5" fill="${fillFor('calves')}" opacity="${opFor('calves')}"/>
+          <rect x="58.5" y="128" width="9.5" height="26" rx="4.5" fill="${fillFor('calves')}" opacity="${opFor('calves')}"/>
+        </g>
+      </svg>
+      <div class="muscle-map-legend">
+        <span><i class="mm-dot mm-prim"></i> Principal</span>
+        <span><i class="mm-dot mm-sec"></i> Secundario</span>
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================================
+   4. MAPA DE CALOR MUSCULAR SEMANAL (PROGRESO -> GRÁFICAS · v3.3)
+   ============================================================================ */
+
+export const MUSCLE_HEAT_LABELS = {
+  chest:       'Pecho',
+  lats:        'Dorsales',
+  upper_back:  'Espalda media',
+  traps:       'Trapecio',
+  lower_back:  'Lumbar',
+  front_delts: 'Hombro frontal',
+  side_delts:  'Hombro lateral',
+  rear_delts:  'Hombro posterior',
+  biceps:      'Bíceps',
+  triceps:     'Tríceps',
+  forearms:    'Antebrazos',
+  abs:         'Abdomen',
+  obliques:    'Oblicuos',
+  quads:       'Cuádriceps',
+  hamstrings:  'Femorales',
+  glutes:      'Glúteos',
+  adductors:   'Aductores',
+  calves:      'Gemelos'
+};
+
+export function getHeatColorForSets(effectiveSets, windowDays = 7) {
+  const val = Number(effectiveSets) || 0;
+  if (val <= 0) return { fill: '#1e293b', opacity: '0.72', level: 0, label: 'Descansado' };
+  const weeklyRate = val / Math.max(1, windowDays / 7);
+  if (weeklyRate < 4)  return { fill: '#0284c7', opacity: '0.92', level: 1, label: 'Ligero' };
+  if (weeklyRate < 10) return { fill: '#22c55e', opacity: '0.94', level: 2, label: 'Óptimo' };
+  if (weeklyRate < 16) return { fill: '#f59e0b', opacity: '0.96', level: 3, label: 'Alto' };
+  return { fill: '#ef4444', opacity: '0.98', level: 4, label: 'Intenso' };
+}
+
+export function renderWeeklyMuscleHeatmapSVG(muscleLoadMap = {}, { windowDays = 7 } = {}) {
+  const info = (key) => {
+    const entry = muscleLoadMap[key] || { sets: 0 };
+    const sets = Math.round((Number(entry.sets) || 0) * 10) / 10;
+    const h = getHeatColorForSets(sets, windowDays);
+    const title = `${MUSCLE_HEAT_LABELS[key] || key}: ${sets} series efectivas (${h.label})`;
+    return { ...h, sets, title };
+  };
+
+  const frontDelt = () => {
+    const f = info('front_delts');
+    const s = info('side_delts');
+    return s.sets > f.sets ? s : f;
+  };
+
+  const rearDelt = () => {
+    const r = info('rear_delts');
+    const s = info('side_delts');
+    return r.sets >= s.sets ? r : s;
+  };
+
+  const m = {
+    traps: info('traps'),
+    fdelt: frontDelt(),
+    rdelt: rearDelt(),
+    chest: info('chest'),
+    biceps: info('biceps'),
+    triceps: info('triceps'),
+    forearms: info('forearms'),
+    abs: info('abs'),
+    obliques: info('obliques'),
+    adductors: info('adductors'),
+    quads: info('quads'),
+    calves: info('calves'),
+    upper_back: info('upper_back'),
+    lats: info('lats'),
+    lower_back: info('lower_back'),
+    glutes: info('glutes'),
+    hamstrings: info('hamstrings')
+  };
+
+  const part = (tag, attrs, metric) =>
+    `<${tag} ${attrs} fill="${metric.fill}" opacity="${metric.opacity}"><title>${metric.title}</title></${tag}>`;
+
+  return `
+    <div class="heatmap-svg-box">
+      <svg class="heatmap-svg" viewBox="0 0 220 170" role="img" aria-label="Mapa de calor muscular semanal">
+        <text x="55" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="800">FRENTE</text>
+        <text x="165" y="13" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="800">ESPALDA</text>
+
+        <!-- SILUETA FRONTAL -->
+        <g transform="translate(0, 4)">
+          <circle cx="55" cy="24" r="9.5" fill="#172033" stroke="#475569" stroke-width="1.2"/>
+          <rect x="51" y="33" width="8" height="6" rx="2" fill="#172033"/>
+          ${part('path', 'd="M44 39 L51 36 L59 36 L66 39 L63 44 L47 44 Z"', m.traps)}
+          ${part('ellipse', 'cx="36" cy="48" rx="6.5" ry="8"', m.fdelt)}
+          ${part('ellipse', 'cx="74" cy="48" rx="6.5" ry="8"', m.fdelt)}
+          ${part('path', 'd="M41 44 L54 44 L54 58 C47 59 42 56 41 49 Z"', m.chest)}
+          ${part('path', 'd="M69 44 L56 44 L56 58 C63 59 68 56 69 49 Z"', m.chest)}
+          ${part('rect', 'x="29" y="55" width="9" height="19" rx="4.5"', m.biceps)}
+          ${part('rect', 'x="72" y="55" width="9" height="19" rx="4.5"', m.biceps)}
+          ${part('rect', 'x="27" y="75" width="8" height="20" rx="4"', m.forearms)}
+          ${part('rect', 'x="75" y="75" width="8" height="20" rx="4"', m.forearms)}
+          ${part('rect', 'x="48" y="60" width="14" height="28" rx="4"', m.abs)}
+          ${part('path', 'd="M42 60 L47 61 L47 86 L43 84 Z"', m.obliques)}
+          ${part('path', 'd="M68 60 L63 61 L63 86 L67 84 Z"', m.obliques)}
+          ${part('path', 'd="M50 91 L54.5 91 L54 119 L49 116 Z"', m.adductors)}
+          ${part('path', 'd="M60 91 L55.5 91 L56 119 L61 116 Z"', m.adductors)}
+          ${part('path', 'd="M41 90 L50 91 L49 124 L42 124 Z"', m.quads)}
+          ${part('path', 'd="M69 90 L60 91 L61 124 L68 124 Z"', m.quads)}
+          ${part('rect', 'x="42" y="128" width="9" height="26" rx="4.5"', m.calves)}
+          ${part('rect', 'x="59" y="128" width="9" height="26" rx="4.5"', m.calves)}
+        </g>
+
+        <!-- SILUETA TRASERA -->
+        <g transform="translate(110, 4)">
+          <circle cx="55" cy="24" r="9.5" fill="#172033" stroke="#475569" stroke-width="1.2"/>
+          <rect x="51" y="33" width="8" height="6" rx="2" fill="#172033"/>
+          ${part('path', 'd="M43 39 L55 35 L67 39 L61 52 L55 56 L49 52 Z"', m.traps)}
+          ${part('ellipse', 'cx="36" cy="48" rx="6.5" ry="8"', m.rdelt)}
+          ${part('ellipse', 'cx="74" cy="48" rx="6.5" ry="8"', m.rdelt)}
+          ${part('path', 'd="M46 47 L64 47 L62 61 L48 61 Z"', m.upper_back)}
+          ${part('path', 'd="M40 50 L47 54 L48 75 L42 70 Z"', m.lats)}
+          ${part('path', 'd="M70 50 L63 54 L62 75 L68 70 Z"', m.lats)}
+          ${part('rect', 'x="48" y="63" width="14" height="19" rx="4"', m.lower_back)}
+          ${part('rect', 'x="29" y="55" width="9" height="19" rx="4.5"', m.triceps)}
+          ${part('rect', 'x="72" y="55" width="9" height="19" rx="4.5"', m.triceps)}
+          ${part('rect', 'x="27" y="75" width="8" height="20" rx="4"', m.forearms)}
+          ${part('rect', 'x="75" y="75" width="8" height="20" rx="4"', m.forearms)}
+          ${part('path', 'd="M41 84 L54.5 84 L54.5 101 C47 102 41 97 41 90 Z"', m.glutes)}
+          ${part('path', 'd="M69 84 L55.5 84 L55.5 101 C63 102 69 97 69 90 Z"', m.glutes)}
+          ${part('rect', 'x="41" y="102" width="12" height="24" rx="5"', m.hamstrings)}
+          ${part('rect', 'x="57" y="102" width="12" height="24" rx="5"', m.hamstrings)}
+          ${part('rect', 'x="42" y="128" width="9.5" height="26" rx="4.5"', m.calves)}
+          ${part('rect', 'x="58.5" y="128" width="9.5" height="26" rx="4.5"', m.calves)}
+        </g>
+      </svg>
+
+      <div class="heatmap-legend">
+        <span><i class="hm-swatch" style="background:#1e293b;"></i>0</span>
+        <span><i class="hm-swatch" style="background:#0284c7;"></i>1–3</span>
+        <span><i class="hm-swatch" style="background:#22c55e;"></i>4–9</span>
+        <span><i class="hm-swatch" style="background:#f59e0b;"></i>10–15</span>
+        <span><i class="hm-swatch" style="background:#ef4444;"></i>16+</span>
+      </div>
+    </div>
+  `;
+}
