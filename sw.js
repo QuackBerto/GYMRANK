@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymrpg-v3.3.1-completo';
+const CACHE_NAME = 'gymrpg-v3.3.2-netfirst';
 
 const APP_SHELL = [
   './',
@@ -57,22 +57,23 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Network-First: siempre trae la versión más reciente de GitHub Pages si hay señal,
+  // y usa el caché local solo si estás sin conexión.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-
-      return fetch(req)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => {
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
           if (req.mode === 'navigate') return caches.match('./index.html');
           return new Response('Sin conexión', { status: 503 });
-        });
-    })
+        })
+      )
   );
 });

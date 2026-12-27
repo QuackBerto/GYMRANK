@@ -4,7 +4,7 @@
  * ============================================================================
  */
 
-import { AVATAR_OPTIONS, getRankMeta } from './config.js';
+import { CONFIG, AVATAR_OPTIONS, getRankMeta } from './config.js';
 import { renderRankBadgeHTML } from './art.js';
 import { api, getToken, clearToken, getUserSnapshot, setOnUnauthorized } from './api.js';
 import { WEEKDAYS, getExerciseById, setCustomExercises } from './exercises.js';
@@ -267,8 +267,20 @@ async function init() {
 }
 
 function registerServiceWorker() {
+  const verEl = document.getElementById('app-version-label');
+  if (verEl) verEl.textContent = `v${CONFIG.APP_VERSION} · Edición Completa`;
+
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .then((reg) => { reg.update().catch(() => {}); })
+    .catch(() => {});
 }
 
 function setSplashStatus(msg) {

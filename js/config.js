@@ -1,6 +1,6 @@
 export const CONFIG = {
   APP_NAME: 'Gym RPG',
-  APP_VERSION: '3.0.0-final',
+  APP_VERSION: '3.3.2',
 
   // Endpoint de Google Apps Script publicado
   API_URL: 'https://script.google.com/macros/s/AKfycby3gg74-z6JQpoYGmqmC3mJUgrWAME8AqB8bgI9-Q69-KWeJewEL3GRvSSfdDWDE3kr8w/exec',
